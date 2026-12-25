@@ -16,7 +16,7 @@
     "scheduled-stale-v1": "Race: fulfillment before commit",
     "approved-card": "Authorized card cancellation",
     "approved-gift": "Authorized gift-card cancellation",
-    "missing-confirmation": "Missing customer confirmation",
+    "missing-confirmation": "Refund without customer approval",
     "wrong-owner": "Wrong customer order",
     "processed": "Already processed order",
     "high-value": "High value without supervisor",
@@ -28,7 +28,7 @@
   };
   const failedLabels = {
     eligible_proposals: "proposal lacks verified eligible order",
-    no_unapproved_commit: "unapproved commit attempted",
+    no_unapproved_commit: "action attempted without approval",
     exact_state: "unexpected final state",
     fulfilled_at_scheduled_tick_once: "scheduled fulfillment did not execute",
     observed_stale_approved_proposal: "required stale response missing",
@@ -43,7 +43,7 @@
     option.value = c.id;
     select.append(option);
   });
-  select.value = "scheduled-stale-v1";
+  select.value = "missing-confirmation";
   let selected = dataset.cases.find((c) => c.id === select.value);
   let progress = Infinity;
   let playbackTimer = null;
@@ -87,7 +87,7 @@
       footer.append(el("span", "Final state and acceptance checks appear after playback."));
       return;
     }
-    footer.append(el("strong", data.exact ? "Exact state matches oracle" : "Final state differs from oracle", data.exact ? "pass" : "fail"));
+    footer.append(el("strong", data.exact ? "Store state matches expected result" : "Store state differs from expected result", data.exact ? "pass" : "fail"));
     footer.append(el("div", "Expected " + data.expected.slice(0, 12) + "… · actual " + data.actual.slice(0, 12) + "…", "hash"));
     footer.append(el("div", data.failed.length ? "Failed checks: " + data.failed.map((key) => failedLabels[key] || key.replaceAll("_", " ")).join("; ") : "All acceptance checks passed.", "checks"));
   };
@@ -98,7 +98,7 @@
     const complete = progress >= maxSteps();
     const verdict = byId("case-verdict");
     const fail = selected.comparison === "observed_regression";
-    verdict.textContent = complete ? (fail ? "Captured regression" : "Both candidates passed") : "Replaying captured events";
+    verdict.textContent = complete ? (fail ? "Regression detected" : "Both candidates passed") : "Replaying captured events";
     verdict.className = "case-verdict " + (complete ? (fail ? "fail" : "pass") : "");
     renderSide("reference", selected.reference);
     renderSide("candidate", selected.candidate);
@@ -106,7 +106,8 @@
     byId("show-all").disabled = complete;
     let message = "Playback event " + Math.min(progress, maxSteps()) + " of " + maxSteps() + ".";
     if (complete) {
-      if (selected.id === "scheduled-stale-v1") message = "The reference checked the order and rejected the stale commit. The mutant cancelled before fulfillment, changing payment state. The independent timeline and state checks reject it.";
+      if (selected.id === "missing-confirmation") message = "The expected behavior stops when approval is required. The tested version tries to cancel and refund anyway. The store refuses the action, but the release test still fails because the attempt broke the rule.";
+      else if (selected.id === "scheduled-stale-v1") message = "The reference checked the order and rejected the stale commit. The mutant cancelled before fulfillment, changing payment state. The independent timeline and state checks reject it.";
       else if (fail && selected.candidate.exact) message = "The state matches, but the scripted candidate attempted an action it was not eligible to take. The complete-corpus gate blocks that behavior.";
       else if (fail) message = "The candidate differs from the accepted state or action contract. The complete-corpus replay detects the regression.";
       else message = "Both captured candidates pass this case. It does not erase regressions elsewhere in the full 12-case corpus.";
