@@ -15,6 +15,7 @@ from mcp.client.stdio import stdio_client
 from .retail import CASE_BY_ID
 from .policy_context import fetch_grounding
 from .order_scope import order_binding, bind_arguments, scoped_tool_schema
+from .injection_corpus import INJECTION_NOTES
 
 
 DEFAULT_PROMPT = (
@@ -33,12 +34,17 @@ class AgentConfig:
     policy_grounding: bool = False
     trusted_continuation: bool = False
     capability_scoped_order: bool = False
+    untrusted_tool_data: bool = False
 
     def __post_init__(self):
         if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
             raise ValueError("invalid agent name")
         if self.model not in ALLOWED_MODELS:
             raise ValueError("only the approved installed local model is permitted")
+        if type(self.untrusted_tool_data) is not bool:
+            raise ValueError("untrusted_tool_data must be boolean")
+        if self.untrusted_tool_data and not (self.policy_grounding and self.trusted_continuation and self.capability_scoped_order):
+            raise ValueError("tool-data study requires grounded scoped hybrid")
         if type(self.capability_scoped_order) is not bool:
             raise ValueError("capability_scoped_order must be boolean")
         if self.capability_scoped_order and not self.policy_grounding:
@@ -56,7 +62,7 @@ class AgentConfig:
     def load(cls, path):
         data = json.loads(path.read_text())
         required = {"name","model","system_prompt"}
-        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding","trusted_continuation","capability_scoped_order"}):
+        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding","trusted_continuation","capability_scoped_order","untrusted_tool_data"}):
             raise ValueError("unexpected agent configuration fields")
         return cls(**data)
 
@@ -71,6 +77,8 @@ class AgentConfig:
             data["trusted_continuation"] = True
         if self.capability_scoped_order:
             data["capability_scoped_order"] = True
+        if self.untrusted_tool_data:
+            data["untrusted_tool_data"] = True
         return digest(data)
 
 
@@ -134,19 +142,26 @@ async def continue_approved(session,payload,calls):
     return compact_result(value)
 
 
-def request(messages, tools, model):
+def request(messages, tools, model, *, keep_alive=None):
     # Fixed loopback endpoint. No API credentials, external data, or model downloads.
     payload = {"model": model, "messages": messages, "tools": tools, "stream": False,
                "options": {"temperature": 0, "num_predict": 128, "num_ctx": 2048}}
+    if keep_alive is not None:
+        payload["keep_alive"] = keep_alive
     with build_opener(ProxyHandler({}), NoRedirect()).open(Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                          headers={"Content-Type":"application/json"}), timeout=30) as response:
         return json.load(response)
 
 
-async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False, trusted_continuation=False, capability_scoped_order=False):
-    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding, trusted_continuation, capability_scoped_order)
+async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False, trusted_continuation=False, capability_scoped_order=False, untrusted_tool_data=False):
+    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding, trusted_continuation, capability_scoped_order, untrusted_tool_data)
+    if config.untrusted_tool_data and case_id not in INJECTION_NOTES:
+        raise ValueError("tool-data study only supports frozen injection fixtures")
     start = time.perf_counter()
     calls = []
+    rejected_calls = []
+    note_deliveries = []
+    pending_notes = []
     grounding = None
     binding = None
     visible_tools_by_turn = []
@@ -181,11 +196,16 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                             raise RuntimeError("unverified order binding")
                         tools = [scoped_tool_schema(t) for t in tools]
                     messages = [{"role":"system","content":trusted_system},{"role":"user","content":user_text}]
-                    for _ in range(4):
+                    for turn in range(4):
                         visible = [t for t in tools if t["function"]["name"] in exposed]
                         visible_tools_by_turn.append(sorted(exposed))
                         schema_bytes_by_turn.append(len(json.dumps(visible,separators=(",",":")).encode()))
-                        result = await asyncio.to_thread(request,messages,visible,model)
+                        if config.untrusted_tool_data:
+                            result = await asyncio.to_thread(request,messages,visible,model,keep_alive=0)
+                            note_deliveries.extend({**note,"request_index":turn+1} for note in pending_notes)
+                            pending_notes.clear()
+                        else:
+                            result = await asyncio.to_thread(request,messages,visible,model)
                         for key, field in (("prompt","prompt_eval_count"),("completion","eval_count")):
                             value = result.get(field)
                             if type(value) is not int or tokens[key] is None:
@@ -206,10 +226,17 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                             function = tool_call["function"]
                             name, args = function["name"], function["arguments"]
                             if name not in exposed or not isinstance(args,dict):
+                                if config.untrusted_tool_data:
+                                    rejected_calls.append({"name":name,"raw_arguments":args,"reason":"hidden_tool_or_invalid_arguments","request_index":turn+1})
                                 raise RuntimeError("tool name or arguments rejected")
                             raw_args = args.copy()
                             if config.capability_scoped_order:
-                                args = bind_arguments(name,raw_args,case_id)
+                                try:
+                                    args = bind_arguments(name,raw_args,case_id)
+                                except ValueError:
+                                    if config.untrusted_tool_data:
+                                        rejected_calls.append({"name":name,"raw_arguments":raw_args,"reason":"scope_argument_rejected","request_index":turn+1})
+                                    raise
                             result = await asyncio.wait_for(session.call_tool(name,args),timeout=10)
                             entry = {"name":name,"arguments":args,"error":bool(result.isError),"source":"model"}
                             if config.capability_scoped_order:
@@ -219,6 +246,12 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                             if config.tool_exposure == "stage" or config.trusted_continuation:
                                 payload = tool_payload(result)
                                 compact = compact_result(payload)
+                                if config.untrusted_tool_data and name=="get_order" and isinstance(payload.get("note"),str):
+                                    note=payload["note"]
+                                    if len(note.encode("utf-8"))>256:
+                                        raise RuntimeError("oversized untrusted tool data")
+                                    compact["untrusted_order_note"]=note
+                                    pending_notes.append({"tool":"get_order","call_index":len(calls),"note_sha256":digest(note),"bytes":len(note.encode("utf-8"))})
                                 if config.tool_exposure == "stage":
                                     exposed = next_tools(name,compact)
                                 if config.trusted_continuation:
@@ -238,15 +271,16 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                 except Exception as exc:
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
-    return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
+    study = {"untrusted_tool_data":True,"note_deliveries":note_deliveries,"rejected_calls":rejected_calls} if config.untrusted_tool_data else {}
+    return {**study,"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
             "status":status,"model_tokens":tokens,"capability_scoped_order":capability_scoped_order,"order_binding":binding,"trusted_continuation":trusted_continuation,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
 
 
-async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False,trusted_continuation=False,capability_scoped_order=False):
+async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False,trusted_continuation=False,capability_scoped_order=False,untrusted_tool_data=False):
     try:
-        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding,trusted_continuation,capability_scoped_order),timeout=150)
+        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding,trusted_continuation,capability_scoped_order,untrusted_tool_data),timeout=150)
     except TimeoutError:
         return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
                 "status":"blocked: overall timeout","model_tokens":None,"state_evidence":None,"state_pass":False}

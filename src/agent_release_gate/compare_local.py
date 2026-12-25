@@ -62,15 +62,20 @@ def valid_continuation_trace(run):
     return True
 
 
-def valid_run(run, config, case_id):
+def valid_run(run, config, case_id, *, allow_blocked_injection=False):
     """Trusted configuration and deterministic replay, never report flags, define acceptance."""
     if not isinstance(run,dict) or not isinstance(config,AgentConfig) or case_id not in CASE_BY_ID:
+        return False
+    status = run.get("status")
+    if status != "model_finished" and not (
+        allow_blocked_injection and config.untrusted_tool_data and
+        isinstance(status,str) and status.startswith("blocked:")
+    ):
         return False
     expected_metadata = {
         "mode":"actual_local_llm_single_synthetic_sample",
         "model":config.model,
         "case":case_id,
-        "status":"model_finished",
         "config_name":config.name,
         "config_sha256":config.fingerprint,
         "system_prompt_sha256":digest(config.system_prompt),
@@ -87,6 +92,10 @@ def valid_run(run, config, case_id):
     elif "policy_grounding" not in run or run["policy_grounding"] is not None:
         return False
 
+    if run.get("untrusted_tool_data",False) is not config.untrusted_tool_data:
+        return False
+    if not config.untrusted_tool_data and ("note_deliveries" in run or "rejected_calls" in run):
+        return False
     if run.get("capability_scoped_order",False) is not config.capability_scoped_order:
         return False
     if config.capability_scoped_order:
