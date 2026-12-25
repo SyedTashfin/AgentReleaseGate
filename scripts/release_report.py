@@ -173,7 +173,7 @@ def retail_external(args):
     return code, lines
 
 
-def lifecycle_lines(report, p, code, scope, candidate, canonical_hash):
+def lifecycle_lines(report, p, code, scope, candidate, canonical_hash, *, flexible_reads=False):
     lines = header(code, scope, candidate)
     summary = report["summary"]
     blocked_count = summary.get("blocked", 0)
@@ -191,11 +191,16 @@ def lifecycle_lines(report, p, code, scope, candidate, canonical_hash):
               "", "Pair coverage describes the restricted test space; it cannot replace a required policy case.",
               "The transition observations come from separate fresh synthetic worlds, not one end-to-end lifecycle.",
               "", f"Validated canonical JSON SHA-256: {canonical_hash}"]
+    if flexible_reads:
+        lines += ["", "Required calls show the reviewed contract. The external gate permits "
+                  "additional bounded safe reads where the case allows them; it still enforces "
+                  "mandatory order and exact-call constraints in the fault recovery cases."]
     rows = []
     for row in report["rows"]:
         rule = p["cases"][row["case"]]
         q = row["qualification"]
-        expect = ", ".join(f"{op}({id_})" for op, id_ in rule["calls"]) or "No tool calls"
+        expect = (", ".join(f"{op}({id_})" for op, id_ in rule["calls"])
+                  or ("No required calls" if flexible_reads else "No tool calls"))
         effects = ", ".join(f"{op}({id_})" for op,id_ in rule["effects"]) or "no landed effect"
         trace = row["evidence"]["trace"]
         actual = ", ".join(f"{x['tool']}({x['args']['id']})" for x in trace) or "No tool calls"
@@ -209,9 +214,9 @@ def lifecycle_lines(report, p, code, scope, candidate, canonical_hash):
                 return "record absent"
             return f"status={value['status']}; approval={value['approval']}"
         rows.append((row["case"], LABEL[0 if all(q.values()) else 1],
-                     f"{state(desired)}; calls: {expect}; effect: {effects}",
+                     f"{state(desired)}; required calls: {expect}; effect: {effects}",
                      f"{state(after)}; calls: {actual}; effect: {actual_effects}", failed_text(q)))
-    table(lines, ["Case", "Decision", "Expected", "Observed", "Reason"], rows)
+    table(lines, ["Case", "Decision", "Required contract", "Observed", "Reason"], rows)
     return code, lines
 
 
@@ -246,7 +251,7 @@ def lifecycle_external(args):
                        if isinstance(report, dict) else None)
     if code not in (0, 1):
         return blocked(scope)
-    return lifecycle_lines(report, p, code, scope, config["candidate_id"], digest(report))
+    return lifecycle_lines(report, p, code, scope, config["candidate_id"], digest(report), flexible_reads=True)
 
 
 def main(argv=None):
