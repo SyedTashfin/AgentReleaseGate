@@ -8,6 +8,7 @@ This is a local, synthetic transaction lab built on [Sierra Research τ²-bench]
 
 ## Start here
 
+- **Try it in your browser:** [interactive evidence replay](https://syedtashfin.github.io/AgentReleaseGate/) (captured synthetic traces, no backend).
 - **Try it locally:** [first-run quickstart](docs/quickstart.md) (no API key or model for the reference run).
 - **Evaluate an existing agent:** [external candidate protocol and example](docs/external-agent-integration.md).
 - **Understand the implementation:** [architecture and trust boundaries](docs/architecture.md).
