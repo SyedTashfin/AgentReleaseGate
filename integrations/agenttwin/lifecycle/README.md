@@ -57,7 +57,7 @@ coverage gaps are explicitly retained.
   permanent decline with no retry, and lost write reply with state readback.
 
 All eleven reference cases ran through the actual AgentTwin runner. Both
-lifecycle effects landed and four distinct injected tool faults were observed
+lifecycle effects landed in separate fresh-world grant and revoke cases (not a single end-to-end transition path), and four distinct injected tool faults were observed
 in actual receipts and intermediate snapshots. On replay, the native
 perturbation timeline must fire the same faults and produce the same receipts,
 effects, states, and check details. Expected state changes, allowed call
