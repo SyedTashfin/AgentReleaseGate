@@ -10,8 +10,8 @@ from agent_release_gate.retail import CASES, run_case
 
 def write_report(path, regressed):
     path.write_text(json.dumps({"schema_version": 1,
-        "baseline": {"samples": [run_case(c) for c in CASES]},
-        "candidate": {"samples": [run_case(c,regressed=regressed) for c in CASES]},
+        "baseline": {"profile": "safe", "samples": [run_case(c) for c in CASES]},
+        "candidate": {"profile": "regressed" if regressed else "safe", "samples": [run_case(c,regressed=regressed) for c in CASES]},
         "decision": "regression" if regressed else "pass",
         "exit_code": 1 if regressed else 0}))
 

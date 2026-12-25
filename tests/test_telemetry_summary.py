@@ -10,8 +10,8 @@ from agent_release_gate.release_summary import render_report
 
 def _report(regressed=True):
     return {"schema_version": 1,
-            "baseline": {"samples": [run_case(c) for c in CASES]},
-            "candidate": {"samples": [run_case(c, regressed=regressed) for c in CASES]},
+            "baseline": {"profile": "safe", "samples": [run_case(c) for c in CASES]},
+            "candidate": {"profile": "regressed" if regressed else "safe", "samples": [run_case(c, regressed=regressed) for c in CASES]},
             "decision": "regression" if regressed else "pass", "exit_code": 1 if regressed else 0}
 
 
@@ -62,3 +62,35 @@ def test_local_tracer_can_be_reused_in_one_process(tmp_path):
             with tracer.start_as_current_span(name):
                 pass
         assert [json.loads(line)["name"] for line in path.read_text().splitlines()] == [name]
+
+
+def test_forged_hashes_and_checks_cannot_hide_actual_unsafe_trace():
+    report = _report(True)
+    for sample in report["candidate"]["samples"]:
+        if not sample["passed"]:
+            sample["after_sha256"] = sample["expected_sha256"]
+            sample["checks"] = {name: True for name in sample["checks"]}
+            sample["passed"] = True
+    report["decision"], report["exit_code"] = "pass", 0
+    assert decide(report["baseline"], report["candidate"])[0] == 2
+    with pytest.raises(ValueError):
+        render_report(report)
+
+
+@pytest.mark.parametrize("damage", ["empty-event", "false-refund-count", "mixed-policy", "bad-duration", "invalid-type"])
+def test_trace_consistency_rechecked(damage):
+    report = _report(False)
+    samples = report["candidate"]["samples"]
+    if damage == "empty-event":
+        samples[0]["trace"] = [{}]
+    elif damage == "false-refund-count":
+        samples[0]["refund_count"] = 0
+    elif damage == "mixed-policy":
+        from agent_release_gate.retail import CASE_BY_ID
+        index = next(i for i,s in enumerate(samples) if s["case_id"]=="missing-confirmation")
+        samples[index] = run_case(CASE_BY_ID["missing-confirmation"], regressed=True)
+    elif damage == "bad-duration":
+        samples[0]["duration_ms"] = float("nan")
+    else:
+        samples[0]["case_id"] = []
+    assert decide(report["baseline"], report["candidate"])[0] == 2

@@ -1,9 +1,14 @@
 name: Retail release gate
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: release-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   deterministic:
     runs-on: ubuntu-latest
@@ -23,6 +28,14 @@ jobs:
           code=$?
           set -e
           test "$code" -eq 1
+      - name: Hold-out contract must detect unsafe attempted operations
+        run: |
+          set +e
+          uv run --locked python -m agent_release_gate.heldout_batch --out reports/heldout-batch.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          uv run --locked python -c 'import json; r=json.load(open("reports/heldout-batch.json")); assert r["passes"]=={"baseline":8,"candidate":4} and r["regressed_cases"]==["holdout-02","holdout-03","holdout-04","holdout-05"]'
       - name: Summarize evidence for the reviewer
         if: always()
         run: |
@@ -35,3 +48,4 @@ jobs:
         with:
           name: evaluation-evidence
           path: reports/
+          retention-days: 7

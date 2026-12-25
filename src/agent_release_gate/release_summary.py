@@ -12,7 +12,9 @@ MAX_REPORT_BYTES = 2_000_000
 def render_report(report):
     if (type(report.get("schema_version")) is not int or report["schema_version"] != 1
             or not isinstance(report.get("baseline"), dict)
-            or not isinstance(report.get("candidate"), dict)):
+            or not isinstance(report.get("candidate"), dict)
+            or report["baseline"].get("profile") not in ("safe", "regressed")
+            or report["candidate"].get("profile") not in ("safe", "regressed")):
         raise ValueError("incomplete release evidence")
     code, decision = decide(report["baseline"], report["candidate"])
     if code == 2 or report.get("decision") != decision or type(report.get("exit_code")) is not int or report["exit_code"] != code:
