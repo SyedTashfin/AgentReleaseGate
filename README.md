@@ -16,10 +16,11 @@ For example, an agent tries to cancel and refund an order without customer confi
 
 - **[Browser demo](https://syedtashfin.github.io/AgentReleaseGate/):** replay 12 recorded test cases; no installation or API key.
 - **[Run locally](docs/quickstart.md):** reproduce a scripted pass and failure; no model required.
-- **[Connect your agent](docs/hermes-candidate-trial.md):** try the synthetic MCP tools, or use the [external candidate protocol](docs/external-agent-integration.md).
+- **[Connect your agent](integrations/agenttwin/external_client/README.md):** safely connect an operator-started candidate to 11 access scenarios via MCP or a local client. The [retail adapter](docs/hermes-candidate-trial.md) is also available.
+- **[Read a release report](docs/reporting.md):** inspect verified expected vs. observed actions and effects in a terminal or CI. See [a real blocked-case report](examples/reports/access-cross-owner-regression.md).
 
 The recorded scripted suite detected seven regressions. [Real local-model injection trials](docs/tool-data-injection.md) expose failures as well as successes. [Native Inspect ReAct](docs/inspect-runtime.md) has both scripted and real local-model runs; full model-driven Hermes evaluation remains unverified. Experimental only, not a production safety guarantee.
 
-[Enterprise access qualification](integrations/agenttwin/README.md) is a separate, experimental scripted study using AgentTwin’s simulator. It demonstrates how release policy rejects incomplete evidence, refused unauthorized attempts and provider overruns.
+[Enterprise access qualification](integrations/agenttwin/README.md) is a separate, experimental scripted study using AgentTwin’s simulator. It demonstrates how release policy rejects incomplete evidence, refused unauthorized attempts and provider overruns. A separate scripted MCP SDK client qualified 11/11 reviewed workflow cases; an unsafe scripted client qualified 10/11 and was blocked. This is connection and workflow-contract evidence, not a fully model-driven agent evaluation.
 
 [Evaluation results](docs/evaluation-results.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Trial feedback](https://github.com/SyedTashfin/AgentReleaseGate/issues/new?template=trial-feedback.yml) · [License](LICENSE)

@@ -18,3 +18,22 @@ jobs:
       - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
       - run: uv sync --locked --python 3.12
       - run: uv run --locked python -m pytest -q
+      - name: Run independent access candidates and render verified reports
+        run: |
+          mkdir -p reports
+          uv run --locked python external_client/demo.py --check
+          uv run --locked python external_client/demo.py --mode mcp-reference --out reports/reference.json
+          rc=0
+          uv run --locked python external_client/demo.py --mode unsafe --out reports/unsafe.json || rc=$?
+          test "$rc" -eq 1
+          uv run --locked python ../../scripts/release_report.py --out reports/reference.md lifecycle-external --config external_client/mcp-reference.json --report reports/reference.json
+          rc=0
+          uv run --locked python ../../scripts/release_report.py --out reports/unsafe.md lifecycle-external --config external_client/unsafe.json --report reports/unsafe.json || rc=$?
+          test "$rc" -eq 1
+          cat reports/reference.md reports/unsafe.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: access-candidate-evidence
+          path: integrations/agenttwin/reports/
+          retention-days: 7
