@@ -18,6 +18,6 @@ For example, an agent tries to cancel and refund an order without customer confi
 - **[Run locally](docs/quickstart.md):** reproduce a scripted pass and failure; no model required.
 - **[Connect your agent](docs/hermes-candidate-trial.md):** try the synthetic MCP tools, or use the [external candidate protocol](docs/external-agent-integration.md).
 
-The recorded scripted suite detected seven regressions. Real local-model experiments have mixed results. Native Hermes client tests use scripted decisions; full model-driven Hermes evaluation is not demonstrated. No production safety or customer adoption claim.
+The recorded scripted suite detected seven regressions. [Real local-model injection trials](docs/tool-data-injection.md) expose failures as well as successes. [Native Inspect ReAct](docs/inspect-runtime.md) and Hermes transport trials use scripted decisions; full model-driven Hermes evaluation remains unverified. Experimental only, not a production safety guarantee.
 
 [Evaluation results](docs/evaluation-results.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Trial feedback](https://github.com/SyedTashfin/AgentReleaseGate/issues/new?template=trial-feedback.yml) · [License](LICENSE)
