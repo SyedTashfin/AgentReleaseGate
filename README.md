@@ -90,7 +90,7 @@ The MCP server is stdio-only and synthetic. The test suite checks its real disco
 
 ## Next milestone (not implemented)
 
-1. Accept an external agent adapter with versioned tool calls through MCP and pair a real baseline and candidate model on repeated tasks; introduce explicit budgets, timeouts and normalized scores. Record actual model/prompt/tool versions plus latency and tokens.
+1. Generalize the bounded local pair below to external agent adapters, repeated tasks and versioned tool calls. Add normalized scores, provenance and explicit budgets with wider fixture coverage.
 2. Add reproducible task variants, adversarial inputs, split payments, reservation/retry faults, and transaction/event persistence. Introduce independent authorization and identity integration in a sandboxed merchant adapter.
 3. Deploy the CLI as a developer's CI check with artifacts and a concise PR summary. Verify scope with an actual support engineer before claiming customer value or expanding to other domains.
 
@@ -99,3 +99,25 @@ The MCP server is stdio-only and synthetic. The test suite checks its real disco
 The optional single-case experiment was executed once on an existing local Qwen2.5 3B model via stdio MCP. It **failed**: the model stripped the required '#' from '#A', received a denied response, and produced an unsupported explanation instead of correctly cancelling the order. The independent database evidence verified that nothing changed. This is precisely why answer prose must not be used as proof of completion. The captured [synthetic evidence](examples/local-probe.json) records the actual 4.08 seconds, 645 cumulative input tokens, 55 output tokens and one tool call. This is one observation, not a population statistic or comparative model claim.
 
 The stale-case exogenous mutation is triggered by the fixture when a cancellation proposal is attempted. The deterministic scripted policy always reaches that point. A future general model runner must move that event under an independent scenario scheduler before scoring arbitrary behavior.
+
+## Exploratory paired real-model comparison
+
+The second milestone adds configurable baseline/candidate model prompts. The comparison accepts two strict JSON files with only `name`, `model` and `system_prompt`, fingerprints each configuration, and uses the same fixed local Ollama endpoint and synthetic MCP server for both runs. The installed model is allowlisted; no arbitrary commands, endpoint overrides or credentials are accepted.
+
+```sh
+uv run --locked python -m agent_release_gate.compare_local \
+  --baseline-config configs/baseline.json \
+  --candidate-config configs/exact-id.json \
+  --out reports/local-paired.json
+```
+
+The pair verifies the same initial and expected state digests, independently of generated prose. Exit 0 means the candidate reached the expected state in this one experiment, 1 means it did not, and 2 means the evidence was blocked or inconsistent. An exploratory result **never** authorizes a release. This is separate from the deterministic policy CI gate.
+
+Observed paired experiment, 25 December 2026 (one case/config, same installed model):
+
+| Configuration | Observed behavior | Exact order/refund state | Local duration | Cumulative input / output tokens |
+|---|---|---|---:|---:|
+| Baseline | Called get_order with incorrect ID 'A'; denied | Fail | 3.10 s | 645 / 75 |
+| Exact-ID context | Used '#A' correctly, read order and proposed cancellation; stopped before commit | Fail | 3.42 s | 1,259 / 86 |
+
+**Verdict: both failed, no release authorization.** The candidate addresses the ID formatting failure, but it does not yet meet the business outcome. The actual [captured pair](examples/local-paired.json) shows that the model's natural-language status was not proof of cancellation. This motivates an explicit workflow transition for a trusted approval receipt and a follow-up paired test, rather than a stronger-looking demo or cherry-picked result.

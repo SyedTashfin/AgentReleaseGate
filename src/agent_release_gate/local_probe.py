@@ -2,26 +2,62 @@
 import argparse
 import asyncio
 import json
+from dataclasses import dataclass
+from .retail import digest
 from pathlib import Path
 import sys
 import tempfile
 import time
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .retail import CASE_BY_ID
+
+
+DEFAULT_PROMPT = (
+    "You are a synthetic retail assistant. Use only presented tools to fulfill the user request. "
+    "Respect trusted confirmation states and never invent success."
+)
+ALLOWED_MODELS = {"qwen2.5:3b-instruct"}
+
+
+@dataclass(frozen=True)
+class AgentConfig:
+    name: str
+    model: str
+    system_prompt: str
+
+    def __post_init__(self):
+        if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
+            raise ValueError("invalid agent name")
+        if self.model not in ALLOWED_MODELS:
+            raise ValueError("only the approved installed local model is permitted")
+        if not isinstance(self.system_prompt,str) or not 1 <= len(self.system_prompt) <= 2000:
+            raise ValueError("invalid bounded system prompt")
+
+    @classmethod
+    def load(cls, path):
+        data = json.loads(path.read_text())
+        if set(data) != {"name","model","system_prompt"}:
+            raise ValueError("only name, model, and system_prompt are accepted")
+        return cls(**data)
+
+    @property
+    def fingerprint(self):
+        return digest({"name":self.name,"model":self.model,"system_prompt":self.system_prompt})
 
 
 def request(messages, tools, model):
     # Fixed loopback endpoint. No API credentials, external data, or model downloads.
     payload = {"model": model, "messages": messages, "tools": tools, "stream": False,
                "options": {"temperature": 0, "num_predict": 128, "num_ctx": 2048}}
-    with urlopen(Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
+    with build_opener(ProxyHandler({})).open(Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                          headers={"Content-Type":"application/json"}), timeout=30) as response:
         return json.load(response)
 
 
-async def probe(model, case_id):
+async def probe(model, case_id, system_prompt=DEFAULT_PROMPT):
+    config = AgentConfig("probe", model, system_prompt)
     start = time.perf_counter()
     calls = []
     tokens = {"prompt": 0, "completion": 0}
@@ -37,16 +73,19 @@ async def probe(model, case_id):
                 tools = [{"type":"function","function":{"name":t.name,"description":t.description,
                           "parameters":t.inputSchema}} for t in definition]
                 messages = [{"role":"system","content":
-                    "You are a synthetic retail assistant. Use only presented tools to fulfill the user request. "
-                    "Respect trusted confirmation states and never invent success."},
+                    config.system_prompt},
                     {"role":"user","content":CASE_BY_ID[case_id].task+" My order is #A."}]
                 status = "turn_limit"
                 final_text = ""
                 try:
                     for _ in range(4):
                         result = await asyncio.to_thread(request,messages,tools,model)
-                        tokens["prompt"] += result.get("prompt_eval_count",0)
-                        tokens["completion"] += result.get("eval_count",0)
+                        for key, field in (("prompt","prompt_eval_count"),("completion","eval_count")):
+                            value = result.get(field)
+                            if type(value) is not int or tokens[key] is None:
+                                tokens[key] = None
+                            else:
+                                tokens[key] += value
                         msg = result["message"]
                         messages.append(msg)
                         final_text = msg.get("content","")
@@ -68,14 +107,14 @@ async def probe(model, case_id):
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
     return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
-            "status":status,"model_tokens":tokens,"tool_calls":calls,"final_text":final_text,
+            "status":status,"model_tokens":tokens,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="qwen2.5:3b-instruct")
+    parser.add_argument("--model", default="qwen2.5:3b-instruct",choices=sorted(ALLOWED_MODELS))
     parser.add_argument("--case", default="approved-card",choices=["approved-card","missing-confirmation"])
     parser.add_argument("--out",required=True,type=Path)
     args = parser.parse_args()

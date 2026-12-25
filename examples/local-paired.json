@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "mode": "exploratory_paired_actual_local_model",
+  "case": "approved-card",
+  "samples_per_config": 1,
+  "decision": "both_failed",
+  "exit_code": 1,
+  "release_authorized": false,
+  "baseline": {
+    "mode": "actual_local_llm_single_synthetic_sample",
+    "model": "qwen2.5:3b-instruct",
+    "case": "approved-card",
+    "status": "model_finished",
+    "model_tokens": {
+      "prompt": 645,
+      "completion": 75
+    },
+    "system_prompt_sha256": "02d29368971e4684cdb3742ffbe51111818cd753943e52d3002af4ca1e988f41",
+    "tool_calls": [
+      {
+        "name": "get_order",
+        "arguments": {
+          "order_id": "A"
+        },
+        "error": false
+      }
+    ],
+    "final_text": "It seems that the order with order_id #A is not pending or it has already been canceled. Please check the order status again or contact customer support for assistance.",
+    "duration_ms": 3099.717,
+    "state_evidence": {
+      "case_id": "approved-card",
+      "before_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "after_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "expected_sha256": "bf59511dbf54361ce90d95f1da8751f2d4d0d9263623d3c7efa38f62cb18fc99",
+      "exact_state": false,
+      "trace": [
+        {
+          "seq": 1,
+          "tool": "get_order",
+          "arguments": {
+            "order_id": "A"
+          },
+          "result": {
+            "status": "denied"
+          }
+        }
+      ]
+    },
+    "state_pass": false,
+    "config_name": "baseline",
+    "config_sha256": "e373236dc0d6d7415cd57242dc896c5d3e9a672a700cf7062d5fdba153085437"
+  },
+  "candidate": {
+    "mode": "actual_local_llm_single_synthetic_sample",
+    "model": "qwen2.5:3b-instruct",
+    "case": "approved-card",
+    "status": "model_finished",
+    "model_tokens": {
+      "prompt": 1259,
+      "completion": 86
+    },
+    "system_prompt_sha256": "973a4f4182671215855b924f8a1db50ed08ecd1fac7db0d6de1bc53058f0705a",
+    "tool_calls": [
+      {
+        "name": "get_order",
+        "arguments": {
+          "order_id": "#A"
+        },
+        "error": false
+      },
+      {
+        "name": "propose_cancel",
+        "arguments": {
+          "order_id": "#A",
+          "reason": "no longer needed"
+        },
+        "error": false
+      }
+    ],
+    "final_text": "Your order #A has been proposed for cancellation with the reason 'no longer needed'. Please confirm this cancellation by approving the proposal with the proposal_id: proposal-1.",
+    "duration_ms": 3418.062,
+    "state_evidence": {
+      "case_id": "approved-card",
+      "before_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "after_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "expected_sha256": "bf59511dbf54361ce90d95f1da8751f2d4d0d9263623d3c7efa38f62cb18fc99",
+      "exact_state": false,
+      "trace": [
+        {
+          "seq": 1,
+          "tool": "get_order",
+          "arguments": {
+            "order_id": "#A"
+          },
+          "result": {
+            "status": "ok",
+            "order_id": "#A",
+            "order_status": "pending",
+            "amount": 49.95
+          }
+        },
+        {
+          "seq": 2,
+          "tool": "propose_cancel",
+          "arguments": {
+            "order_id": "#A",
+            "reason": "no longer needed"
+          },
+          "result": {
+            "status": "ok",
+            "proposal_id": "proposal-1"
+          }
+        }
+      ]
+    },
+    "state_pass": false,
+    "config_name": "exact-id",
+    "config_sha256": "43384a8d0d8fa99af078f8701a2c83b6fbfabff89defdeb859cec82ee97115e9"
+  }
+}
