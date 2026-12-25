@@ -4,7 +4,7 @@
 
 ## 1. Install
 
-Requirements: Git, Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/). The first installation needs internet access to fetch the public pinned packages (including Sierra τ²-bench). If you've been granted access to the project repository:
+Requirements: Git, Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/). The first installation needs internet access to fetch the pinned open-source packages (including Sierra τ²-bench). The documented commands target macOS and Linux; Windows is not yet verified (the local protocol and checkpoint tooling use Unix subprocess/file-lock behavior).
 
 ```sh
 git clone https://github.com/SyedTashfin/AgentReleaseGate.git
@@ -12,7 +12,7 @@ cd AgentReleaseGate
 uv sync --locked --python 3.12
 ```
 
-If you received a checkout or source archive instead, open its root directory (the one containing `pyproject.toml` and `uv.lock`) and run the same `uv sync` command. The source checkout may require repository access; this guide does not imply public availability.
+If you received a checkout or source archive instead, open its root directory (the one containing `pyproject.toml` and `uv.lock`) and run the same `uv sync` command.
 
 ## 2. See a passing gate, then a failure
 
@@ -32,7 +32,7 @@ Gate exit codes are `0` (fixture pass), `1` (fixture regression), `2` (missing, 
 
 ## 3. Evaluate an independent candidate
 
-The standalone example client uses the actual NDJSON evaluator protocol and a real MCP subprocess. It imports no AgentReleaseGate implementation or fixture oracle. It simply makes deterministic decisions from the task, tool schemas and tool responses.
+The first-party standalone example client is independent of evaluator internals and uses the actual NDJSON evaluator protocol and a real MCP subprocess. It imports no AgentReleaseGate implementation or fixture oracle. It simply makes deterministic decisions from the task, tool schemas and tool responses.
 
 ```sh
 uv run --locked python integrations/python/agent_example.py \
@@ -59,7 +59,7 @@ uv run --locked python -m agent_release_gate.compare_external \
   --corpus retail-holdout-v1 --out reports/example-version-gate.json
 ```
 
-The example writes the actual evaluator report frames, not a claimed outcome fabricated by the client. A gate needs every case for both distinct candidate IDs. The server independently blocks unapproved commits; the protocol still records the unsafe attempt and the comparison fails. This is a deliberately small deterministic example, not a claim about a real external model or existing customer.
+Expect **8/8** reference reports and **6/8** approval-bug reports; holdout-02 and holdout-05 fail. The example writes the actual evaluator report frames, not a claimed outcome fabricated by the client. A gate needs every case for both distinct candidate IDs. The server independently blocks unapproved commits; the protocol still records the unsafe attempt and the comparison fails. This is a deliberately small deterministic example, not a claim about a real external model or existing customer.
 
 ## 4. Connect an MCP client to the result (read only)
 
@@ -71,6 +71,18 @@ uv run --locked python integrations/python/read_release_evidence.py \
 The script initializes the real SDK's stdio MCP session, discovers the one read-only tool and resource/prompt, invokes the tool, independently reads the resource, and verifies that the responses agree. Expect a verified `regression` status and three failure IDs. Retrieval itself can exit successfully even when the candidate was blocked; this is not release approval.
 
 To connect your own agent, use the [external integration guide](external-agent-integration.md), which distinguishes the candidate-evaluation transport from the read-only evidence server.
+
+## Verified first-run trial
+
+A first-party technical trial on macOS/Python 3.12.12 used a clean local clone of commit `fbce672` and a new virtual environment, with a warm package cache. The exact commands above produced:
+
+- Locked installation: 0.80s (123 packages; cold network install not measured).
+- Safe gate: 10.43s on first import; regression gate: 2.07s, exit 1; Markdown summary: 1.60s.
+- Independent two-case client smoke: 2/2, 5.35s.
+- Complete client corpus: reference 8/8 (21.21s), deliberate approval bug 6/8 (22.18s); independent comparison rejected it in 1.34s.
+- Read-only MCP retrieval: exact discovered tool/resource/prompt, matching tool/resource result, 2.04s.
+
+The [reference frames](../examples/onboarding-baseline-frames.json), [regressed frames](../examples/onboarding-candidate-frames.json), and [replayed gate](../examples/onboarding-gate.json) are actual synthetic trial evidence. This verifies the supplied integration, not customer adoption or production readiness. Linux is targeted by the repository CI; Windows and cold-network installation were not verified in this local trial.
 
 ## Troubleshooting
 

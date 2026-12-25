@@ -61,7 +61,7 @@ The evaluator returns a final `report` frame and exits. It includes candidate/ca
 
 ### Working implementation
 
-`integrations/python/agent_example.py` is a standalone standard-library client, with no evaluator internals imported. Copy its `next_frame` decision callback into your own orchestration code or replace it with your existing agent function.
+`integrations/python/agent_example.py` is a first-party standalone standard-library example client, with no evaluator internals imported. Copy its `next_frame` decision callback into your own orchestration code or replace it with your existing agent function.
 
 It can run from a separate Python environment if you give it the installed gate's interpreter:
 
