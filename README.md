@@ -6,6 +6,13 @@ A retail support agent can sound confident while cancelling the wrong order, ski
 
 This is a local, synthetic transaction lab built on [Sierra Research τ²-bench](https://github.com/sierra-research/tau2-bench/tree/9daa383b5fe51615248e320759c86a9e100ba5fa), [Inspect AI](https://inspect.aisi.org.uk/) and the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). It uses the original retail state model and cancellation operation, not a fictional free-text ticket. No customer data, real payments, production credentials or new dashboard.
 
+## Start here
+
+- **Try it locally:** [first-run quickstart](docs/quickstart.md) (no API key or model for the reference run).
+- **Evaluate an existing agent:** [external candidate protocol and example](docs/external-agent-integration.md).
+- **Understand the implementation:** [architecture and trust boundaries](docs/architecture.md).
+- **Help improve it:** [contribution guide](CONTRIBUTING.md) and [trial feedback](https://github.com/SyedTashfin/AgentReleaseGate/issues/new?template=trial-feedback.yml).
+
 ## What the evidence shows
 
 | Evaluation | Reference → candidate | Decision |
