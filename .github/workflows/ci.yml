@@ -36,6 +36,17 @@ jobs:
           set -e
           test "$code" -eq 1
           uv run --locked python -c 'import json; r=json.load(open("reports/heldout-batch.json")); assert r["passes"]=={"baseline":8,"candidate":4} and r["regressed_cases"]==["holdout-02","holdout-03","holdout-04","holdout-05"]'
+      - name: Complete external corpus including independent scheduled race must fail closed
+        run: |
+          set +e
+          uv run --locked python -m agent_release_gate.compare_external \
+            --baseline examples/scheduled-development-reference-frames.json \
+            --candidate examples/scheduled-development-mutant-frames.json \
+            --corpus development-plus-scheduled-v1 --out reports/scheduled-development-gate.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          uv run --locked python -c 'import json; r=json.load(open("reports/scheduled-development-gate.json")); assert r["decision"]=="regression" and r["passes"]=={"baseline":12,"candidate":5} and r["case_count"]==12 and r["cases"][-1]=={"case_id":"scheduled-stale-v1","comparison":"observed_regression"} and r["release_authorized"] is False'
       - name: Summarize evidence for the reviewer
         if: always()
         run: |
