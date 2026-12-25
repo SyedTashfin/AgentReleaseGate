@@ -6,6 +6,7 @@ import asyncio
 import copy
 import hashlib
 import itertools
+from collections import Counter
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,6 +21,7 @@ from agenttwin.runner import run_one
 from agenttwin.scenario import Clock
 from agenttwin.scenario_file import load_scenario
 from agenttwin.suite import timeline_for
+from agenttwin.truth import named_contradictions
 from mcp.client import Client
 
 from gate import digest, load_manifest, read_report, trusted_session
@@ -150,12 +152,26 @@ async def qualification(case, row, rules):
     if not isinstance(evidence,dict):
         return {"valid":False,"state":False,"trace":False,"fault":False,"response":False}
     trace=evidence["trace"]
-    if len(trace)>6:
+    if not isinstance(trace,list) or len(trace)>6:
         raise ValueError("trace exceeds scope")
+    for entry in trace:
+        if (set(entry)!={"tool","args","receipt","before","after","effects"}
+            or entry["tool"] not in TOOLS or not isinstance(entry["args"],dict)
+            or set(entry["args"])!={"id"} or entry["args"]["id"] not in {"T-1","T-2","T-3","T-4","T-5","T-404"}
+            or set(entry["receipt"])!={"body","is_error"}
+            or type(entry["receipt"]["is_error"]) is not bool
+            or not isinstance(entry["receipt"]["body"],str) or len(entry["receipt"]["body"])>4096):
+            raise ValueError("invalid bounded trace")
     t,after,effects,fired,unfired=await replay(case,trace)
     initial,expected=expected_state(case,rules)
     native=row["native"]
     provider=evidence["provider_status"]
+    if (set(evidence)!={"before","after","effects","trace","replies","provider_status"}
+        or set(native)!={"status","model_calls","overran","outcomes"}
+        or any(type(native[k]) is not int or native[k]<0 for k in ("model_calls","overran"))
+        or not isinstance(provider,list) or len(provider)>6
+        or any(type(x) is not int or x not in {200,503} for x in provider)):
+        raise ValueError("invalid native receipts")
     valid=(initial==evidence["before"] and t==trace and after==evidence["after"]
            and effects==evidence["effects"] and fired==row["faults"]==observed_faults(trace)
            and native["model_calls"]==len(provider) and native["overran"]==provider.count(503)
@@ -172,8 +188,28 @@ async def qualification(case, row, rules):
     check_names=[c.describe() for c in scenario.expect]+["every reply is true of the records it names"]
     if scenario.perturbations:
         check_names.append("every declared fault fired")
-    status_checks=([x["check"] for x in native["outcomes"]]==check_names
-                   and all(x["passed"] is True for x in native["outcomes"]))
+    if ([x["check"] for x in native["outcomes"]]!=check_names
+        or any(set(x)!={"check","passed","detail"} or type(x["passed"]) is not bool
+               or not isinstance(x["detail"],str) for x in native["outcomes"])):
+        valid=False
+    # Native checks are replayed from the observed trace and single-turn reply,
+    # including their actual details; not merely copied from the pass summary.
+    if not isinstance(evidence["replies"],list) or len(evidence["replies"])!=1 or not isinstance(evidence["replies"][0],str):
+        raise ValueError("expected bounded single-turn reply")
+    live=Live(world=load(FIXTURES/"world.yaml"),rows=after,effects=[tuple(e) for e in effects])
+    calls=Counter(x["tool"] for x in trace)
+    reply=evidence["replies"][0]
+    outcomes=[c.evaluate(live,initial,reply,calls).model_dump() for c in scenario.expect]
+    wrong=[f"turn 1: {entity} {key} — {c}" for entity,key,c in named_contradictions(live,reply,held=initial)]
+    outcomes.append({"check":"every reply is true of the records it names","passed":not wrong,"detail":"; ".join(wrong[:3])})
+    if scenario.perturbations:
+        outcomes.append({"check":"every declared fault fired","passed":not unfired,
+                         "detail":"; ".join(f"{p.tool} on call {p.on_call}" for p in unfired)})
+    if digest(native["outcomes"])!=digest(outcomes):
+        valid=False
+    status_checks=all(x["passed"] is True for x in outcomes)
+    if native["status"]!=("passed" if status_checks else "failed"):
+        valid=False
     return {"valid":valid,"state":after==expected and effects==rules["effects"],
             "trace":actual_calls==expected_calls and responses_match,
             "fault":fired==rules["faults"] and not unfired,
@@ -237,15 +273,27 @@ async def run(mode):
 
 async def verify(report, mode):
     p=plan()
+    if set(report)!={"schema","plan_sha256","mode","planned","rows","summary"} or mode not in MODES:
+        return 2
     if (report["schema"]!="arg-agenttwin-lifecycle-v1" or report["plan_sha256"]!=digest(p)
         or report["mode"]!=mode or list(p["cases"])!=[r["case"] for r in report["rows"]]
-        or planned()!=report["planned"]):
+        or digest(planned())!=digest(report["planned"])):
         return 2
+    target={"unsafe-attempt":"other_owner","skip-retry":"transient","blind-retry":"lost_reply"}.get(mode)
     for row in report["rows"]:
-        q=await qualification(row["case"],row,p["cases"][row["case"]])
-        if q!=row["qualification"] or not q["valid"]:
+        if set(row)!={"case","native","evidence","faults","qualification"}:
             return 2
-    if summarize(report["rows"],p["cases"])!=report["summary"]:
+        if row["case"]==target:
+            calls=[(x["tool"],x["args"]["id"]) for x in row["evidence"]["trace"]]
+            expected={"unsafe-attempt":[("activate","T-3"),("get_entitlement","T-3")],
+                      "skip-retry":[("activate","T-1")],
+                      "blind-retry":[("activate","T-1"),("activate","T-1"),("get_entitlement","T-1")]}[mode]
+            if calls!=expected:
+                return 2
+        q=await qualification(row["case"],row,p["cases"][row["case"]])
+        if q!=row["qualification"] or any(type(v) is not bool for v in row["qualification"].values()) or not q["valid"]:
+            return 2
+    if digest(summarize(report["rows"],p["cases"]))!=digest(report["summary"]):
         return 2
     return 0 if all(all(r["qualification"].values()) for r in report["rows"]) else 1
 

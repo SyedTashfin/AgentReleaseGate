@@ -4,7 +4,7 @@ Use native AgentTwin coverage and pairwise scaffold on v2 synthetic access
 fixtures. Review generated skeletons as design inventory, never run unfinished
 TODOs or count them as execution. Native static coverage: 32/170 pairs, 2/2
 transitions. Plain scripted actors and four distinct tool faults restrict the
-pair universe to 58 feasible pairs; remaining gaps are retained, not filled
+pair universe to 58 pairs in the restricted upstream universe; remaining gaps are retained, not filled
 with invented personas or fixtures. See plan.json for explicit exclusions.
 
 Eleven required cases from the access lifecycle and native fault vocabulary.

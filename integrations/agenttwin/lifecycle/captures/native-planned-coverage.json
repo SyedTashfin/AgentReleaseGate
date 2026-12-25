@@ -1,0 +1,37 @@
+{
+  "agent": "access-desk",
+  "scenarios": {
+    "read": 11,
+    "skipped": 0,
+    "no_intent": 0
+  },
+  "dimensions": {
+    "intent": 3,
+    "state": 4,
+    "persona": 6,
+    "perturbation": 9
+  },
+  "pairs": {
+    "covered": 32,
+    "total": 170
+  },
+  "missing_pairs_by_dimensions": {
+    "persona x perturbation": 49,
+    "state x perturbation": 27,
+    "state x persona": 20,
+    "intent x perturbation": 20,
+    "intent x persona": 15,
+    "intent x state": 7
+  },
+  "transitions": {
+    "covered": 2,
+    "total": 2
+  },
+  "missing_transitions": [],
+  "walker_paths": [
+    [
+      "entitlement_status: pending -> active by activate",
+      "entitlement_status: active -> revoked by revoke"
+    ]
+  ]
+}
