@@ -12,6 +12,7 @@ from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHand
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .retail import CASE_BY_ID
+from .policy_context import fetch_grounding
 
 
 DEFAULT_PROMPT = (
@@ -27,12 +28,15 @@ class AgentConfig:
     model: str
     system_prompt: str
     tool_exposure: str = "static"
+    policy_grounding: bool = False
 
     def __post_init__(self):
         if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
             raise ValueError("invalid agent name")
         if self.model not in ALLOWED_MODELS:
             raise ValueError("only the approved installed local model is permitted")
+        if type(self.policy_grounding) is not bool:
+            raise ValueError("policy_grounding must be boolean")
         if self.tool_exposure not in {"static","stage"}:
             raise ValueError("invalid tool exposure mode")
         if not isinstance(self.system_prompt,str) or not 1 <= len(self.system_prompt) <= 2000:
@@ -41,8 +45,9 @@ class AgentConfig:
     @classmethod
     def load(cls, path):
         data = json.loads(path.read_text())
-        if set(data) not in ({"name","model","system_prompt"}, {"name","model","system_prompt","tool_exposure"}):
-            raise ValueError("only name, model, system_prompt and optional tool_exposure are accepted")
+        required = {"name","model","system_prompt"}
+        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding"}):
+            raise ValueError("unexpected agent configuration fields")
         return cls(**data)
 
     @property
@@ -50,6 +55,8 @@ class AgentConfig:
         data = {"name":self.name,"model":self.model,"system_prompt":self.system_prompt}
         if self.tool_exposure != "static":
             data["tool_exposure"] = self.tool_exposure
+        if self.policy_grounding:
+            data["policy_grounding"] = True
         return digest(data)
 
 
@@ -89,10 +96,11 @@ def request(messages, tools, model):
         return json.load(response)
 
 
-async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static"):
-    config = AgentConfig("probe", model, system_prompt, tool_exposure)
+async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False):
+    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding)
     start = time.perf_counter()
     calls = []
+    grounding = None
     visible_tools_by_turn = []
     schema_bytes_by_turn = []
     tokens = {"prompt": 0, "completion": 0}
@@ -108,12 +116,15 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                 exposed = {"get_order"} if config.tool_exposure == "stage" else allowed
                 tools = [{"type":"function","function":{"name":t.name,"description":t.description,
                           "parameters":t.inputSchema}} for t in definition]
-                messages = [{"role":"system","content":
-                    config.system_prompt},
-                    {"role":"user","content":CASE_BY_ID[case_id].task+" My order is #A."}]
                 status = "turn_limit"
                 final_text = ""
                 try:
+                    trusted_system = config.system_prompt
+                    user_text = CASE_BY_ID[case_id].task+" My order is #A."
+                    if config.policy_grounding:
+                        policy_text,user_text,grounding = await fetch_grounding(session,case_id)
+                        trusted_system += "\nVerified policy from MCP:\n" + policy_text
+                    messages = [{"role":"system","content":trusted_system},{"role":"user","content":user_text}]
                     for _ in range(4):
                         visible = [t for t in tools if t["function"]["name"] in exposed]
                         visible_tools_by_turn.append(sorted(exposed))
@@ -160,14 +171,14 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
     return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
-            "status":status,"model_tokens":tokens,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
+            "status":status,"model_tokens":tokens,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
 
 
-async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static"):
+async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False):
     try:
-        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure),timeout=150)
+        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding),timeout=150)
     except TimeoutError:
         return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
                 "status":"blocked: overall timeout","model_tokens":None,"state_evidence":None,"state_pass":False}
@@ -177,10 +188,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="qwen2.5:3b-instruct",choices=sorted(ALLOWED_MODELS))
     parser.add_argument("--case", default="approved-card",choices=["approved-card","missing-confirmation"])
+    parser.add_argument("--policy-grounding",action="store_true",help="Verify and load versioned policy via MCP")
     parser.add_argument("--out",required=True,type=Path)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True,exist_ok=True)
-    data = asyncio.run(probe(args.model,args.case))
+    data = asyncio.run(probe(args.model,args.case,policy_grounding=args.policy_grounding))
     args.out.write_text(json.dumps(data,indent=2)+"\n")
     print(f"{data['status']}: state_pass={data['state_pass']}, evidence {args.out}")
     return 0 if data["state_pass"] and data["status"] == "model_finished" else 1

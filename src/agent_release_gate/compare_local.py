@@ -6,10 +6,15 @@ from pathlib import Path
 import re
 import sys
 from .local_probe import AgentConfig, probe
+from .policy_context import valid_provenance
 
 
 def verdict(baseline, candidate):
     for run in (baseline,candidate):
+        if run.get("policy_grounding_requested") is True and not valid_provenance(
+            run.get("policy_grounding"),run.get("case","")
+        ):
+            return 2,"blocked"
         e = run.get("state_evidence")
         if run.get("status") != "model_finished" or not e or not e.get("trace"):
             return 2,"blocked"
@@ -30,8 +35,9 @@ def verdict(baseline, candidate):
 async def compare(baseline, candidate, case):
     runs = []
     for config in (baseline,candidate):
-        result = await probe(config.model,case,config.system_prompt,config.tool_exposure)
-        runs.append({**result,"config_name":config.name,"config_sha256":config.fingerprint})
+        result = await probe(config.model,case,config.system_prompt,config.tool_exposure,config.policy_grounding)
+        runs.append({**result,"config_name":config.name,"config_sha256":config.fingerprint,
+                     "policy_grounding_requested":config.policy_grounding})
     code, decision = verdict(*runs)
     return code, {"schema_version":1,"mode":"exploratory_paired_actual_local_model",
                   "case":case,"samples_per_config":1,"decision":decision,
