@@ -14,6 +14,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .retail import CASE_BY_ID
 from .policy_context import fetch_grounding
+from .order_scope import order_binding, bind_arguments, scoped_tool_schema
 
 
 DEFAULT_PROMPT = (
@@ -31,12 +32,17 @@ class AgentConfig:
     tool_exposure: str = "static"
     policy_grounding: bool = False
     trusted_continuation: bool = False
+    capability_scoped_order: bool = False
 
     def __post_init__(self):
         if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
             raise ValueError("invalid agent name")
         if self.model not in ALLOWED_MODELS:
             raise ValueError("only the approved installed local model is permitted")
+        if type(self.capability_scoped_order) is not bool:
+            raise ValueError("capability_scoped_order must be boolean")
+        if self.capability_scoped_order and not self.policy_grounding:
+            raise ValueError("capability scope requires verified case grounding")
         if type(self.trusted_continuation) is not bool:
             raise ValueError("trusted_continuation must be boolean")
         if type(self.policy_grounding) is not bool:
@@ -50,7 +56,7 @@ class AgentConfig:
     def load(cls, path):
         data = json.loads(path.read_text())
         required = {"name","model","system_prompt"}
-        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding","trusted_continuation"}):
+        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding","trusted_continuation","capability_scoped_order"}):
             raise ValueError("unexpected agent configuration fields")
         return cls(**data)
 
@@ -63,6 +69,8 @@ class AgentConfig:
             data["policy_grounding"] = True
         if self.trusted_continuation:
             data["trusted_continuation"] = True
+        if self.capability_scoped_order:
+            data["capability_scoped_order"] = True
         return digest(data)
 
 
@@ -135,11 +143,12 @@ def request(messages, tools, model):
         return json.load(response)
 
 
-async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False, trusted_continuation=False):
-    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding, trusted_continuation)
+async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False, trusted_continuation=False, capability_scoped_order=False):
+    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding, trusted_continuation, capability_scoped_order)
     start = time.perf_counter()
     calls = []
     grounding = None
+    binding = None
     visible_tools_by_turn = []
     schema_bytes_by_turn = []
     tokens = {"prompt": 0, "completion": 0}
@@ -165,6 +174,12 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                     if config.policy_grounding:
                         policy_text,user_text,grounding = await fetch_grounding(session,case_id)
                         trusted_system += "\nVerified policy from MCP:\n" + policy_text
+                    if config.capability_scoped_order:
+                        binding = order_binding(case_id)
+                        # Verified case grounding was fetched before binding.
+                        if grounding is None or grounding["resources"][1]["sha256"] != binding["case_resource_sha256"]:
+                            raise RuntimeError("unverified order binding")
+                        tools = [scoped_tool_schema(t) for t in tools]
                     messages = [{"role":"system","content":trusted_system},{"role":"user","content":user_text}]
                     for _ in range(4):
                         visible = [t for t in tools if t["function"]["name"] in exposed]
@@ -192,8 +207,15 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                             name, args = function["name"], function["arguments"]
                             if name not in exposed or not isinstance(args,dict):
                                 raise RuntimeError("tool name or arguments rejected")
+                            raw_args = args.copy()
+                            if config.capability_scoped_order:
+                                args = bind_arguments(name,raw_args,case_id)
                             result = await asyncio.wait_for(session.call_tool(name,args),timeout=10)
-                            calls.append({"name":name,"arguments":args,"error":bool(result.isError),"source":"model"})
+                            entry = {"name":name,"arguments":args,"error":bool(result.isError),"source":"model"}
+                            if config.capability_scoped_order:
+                                entry["raw_arguments"] = raw_args
+                                entry["binding_sha256"] = binding["binding_sha256"]
+                            calls.append(entry)
                             if config.tool_exposure == "stage" or config.trusted_continuation:
                                 payload = tool_payload(result)
                                 compact = compact_result(payload)
@@ -217,14 +239,14 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
     return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
-            "status":status,"model_tokens":tokens,"trusted_continuation":trusted_continuation,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
+            "status":status,"model_tokens":tokens,"capability_scoped_order":capability_scoped_order,"order_binding":binding,"trusted_continuation":trusted_continuation,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
 
 
-async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False,trusted_continuation=False):
+async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False,trusted_continuation=False,capability_scoped_order=False):
     try:
-        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding,trusted_continuation),timeout=150)
+        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding,trusted_continuation,capability_scoped_order),timeout=150)
     except TimeoutError:
         return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
                 "status":"blocked: overall timeout","model_tokens":None,"state_evidence":None,"state_pass":False}
@@ -236,10 +258,11 @@ def main():
     parser.add_argument("--case", default="approved-card",choices=["approved-card","approved-gift","missing-confirmation"])
     parser.add_argument("--policy-grounding",action="store_true",help="Verify and load versioned policy via MCP")
     parser.add_argument("--trusted-continuation",action="store_true",help="Commit only a trusted approved MCP proposal")
+    parser.add_argument("--capability-scoped-order",action="store_true",help="Bind exact order from verified case context")
     parser.add_argument("--out",required=True,type=Path)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True,exist_ok=True)
-    data = asyncio.run(probe(args.model,args.case,policy_grounding=args.policy_grounding,trusted_continuation=args.trusted_continuation))
+    data = asyncio.run(probe(args.model,args.case,policy_grounding=args.policy_grounding,trusted_continuation=args.trusted_continuation,capability_scoped_order=args.capability_scoped_order))
     args.out.write_text(json.dumps(data,indent=2)+"\n")
     print(f"{data['status']}: state_pass={data['state_pass']}, evidence {args.out}")
     return 0 if data["state_pass"] and data["status"] == "model_finished" else 1

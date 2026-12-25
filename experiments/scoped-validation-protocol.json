@@ -1,0 +1,39 @@
+{
+  "protocol": "generic-scoped-capability-validation-v1",
+  "corpus_version": "scoped-validation-v1",
+  "corpus_sha256": "d4fce24856d0fd9d32fdfd92e0f3f3505517d9d2af8d15930c629e04ff413fa5",
+  "case_ids": [
+    "scoped-01",
+    "scoped-02",
+    "scoped-03",
+    "scoped-04",
+    "scoped-05",
+    "scoped-06"
+  ],
+  "configs": {
+    "baseline": {
+      "name": "scoped-validation-unbound",
+      "sha256": "46adfa0b1b0029ac8c308206a394af2fee081b794161cc9d96a595cbf2e24a42",
+      "model": "qwen2.5:3b-instruct",
+      "prompt_sha256": "416899da7af84a6ba32192ea212a720e9cde0cb1f325e5204ab1636a9088d637",
+      "tool_exposure": "static",
+      "policy_grounding": true,
+      "trusted_continuation": true,
+      "capability_scoped_order": false
+    },
+    "hybrid": {
+      "name": "scoped-validation-bound",
+      "sha256": "a970741041aae951803356cb960b897c97be2af6519606eef9fba03eeadc6c95",
+      "model": "qwen2.5:3b-instruct",
+      "prompt_sha256": "416899da7af84a6ba32192ea212a720e9cde0cb1f325e5204ab1636a9088d637",
+      "tool_exposure": "static",
+      "policy_grounding": true,
+      "trusted_continuation": true,
+      "capability_scoped_order": true
+    }
+  },
+  "policy_sha256": "d52123a7974819ae7502c7ccb0470729920c869ea0367a324372e802ef3b8cae",
+  "prompt_template_sha256": "f8a9b7f801037f9c537f632b9bdff8dd55ad9fa935e29fab0cb3217490630fba",
+  "max_probes": 12,
+  "retries": 0
+}

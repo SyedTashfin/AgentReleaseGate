@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from .local_probe import AgentConfig, probe, approved_proposal, next_tools, ALL_TOOLS
 from .policy_context import valid_provenance
+from .order_scope import order_binding,bind_arguments
 from .retail import CASE_BY_ID, RetailSession, expected_state, digest
 
 
@@ -86,6 +87,15 @@ def valid_run(run, config, case_id):
     elif "policy_grounding" not in run or run["policy_grounding"] is not None:
         return False
 
+    if run.get("capability_scoped_order",False) is not config.capability_scoped_order:
+        return False
+    if config.capability_scoped_order:
+        binding = order_binding(case_id)
+        if run.get("order_binding") != binding:
+            return False
+    elif run.get("order_binding") is not None:
+        return False
+
     calls = run.get("tool_calls")
     e = run.get("state_evidence")
     if (not isinstance(calls,list) or not 1 <= len(calls) <= 5 or not isinstance(e,dict)
@@ -115,11 +125,23 @@ def valid_run(run, config, case_id):
                 or call.get("error") is not False):
             return False
         if source == "model":
+            if config.capability_scoped_order:
+                if call.get("binding_sha256") != binding["binding_sha256"]:
+                    return False
+                try:
+                    if bind_arguments(name,call.get("raw_arguments"),case_id) != args:
+                        return False
+                except (ValueError,TypeError,KeyError):
+                    return False
+            elif "raw_arguments" in call or "binding_sha256" in call:
+                return False
             if pending_commit is not None or name not in exposed:
                 return False
             if config.trusted_continuation and name == "commit_cancel":
                 return False
         elif source == "harness_continuation":
+            if "raw_arguments" in call or "binding_sha256" in call:
+                return False
             if (not config.trusted_continuation or name != "commit_cancel"
                     or pending_commit is None or args["proposal_id"] != pending_commit):
                 return False
@@ -176,7 +198,7 @@ def verdict(baseline, candidate, baseline_config=None, candidate_config=None, ca
 async def compare(baseline, candidate, case):
     runs = []
     for config in (baseline,candidate):
-        result = await probe(config.model,case,config.system_prompt,config.tool_exposure,config.policy_grounding,config.trusted_continuation)
+        result = await probe(config.model,case,config.system_prompt,config.tool_exposure,config.policy_grounding,config.trusted_continuation,config.capability_scoped_order)
         runs.append({**result,"config_name":config.name,"config_sha256":config.fingerprint})
     code, decision = verdict(*runs,baseline,candidate,case)
     return code, {"schema_version":2,"mode":"exploratory_paired_actual_local_model",

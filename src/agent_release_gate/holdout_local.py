@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import fcntl
 import os
 from pathlib import Path
 import statistics
@@ -58,15 +59,15 @@ def save(path,data):
     tmp.replace(path)
 
 
-def load(path):
+def load(path,*,case_ids=CASE_IDS,configs=CONFIGS,manifest_provider=manifest):
     if not path.exists():
-        return {"manifest":manifest(),
-                "cases":{cid:{role:{"checkpoint":"pending"} for role in CONFIGS} for cid in CASE_IDS}}
+        return {"manifest":manifest_provider(),
+                "cases":{cid:{role:{"checkpoint":"pending"} for role in configs} for cid in case_ids}}
     data=json.loads(path.read_text())
-    if data.get("manifest") != manifest() or set(data.get("cases",{})) != set(CASE_IDS):
+    if data.get("manifest") != manifest_provider() or set(data.get("cases",{})) != set(case_ids):
         raise ValueError("checkpoint belongs to a different predeclared experiment")
     for item in data["cases"].values():
-        if set(item) != set(CONFIGS):
+        if set(item) != set(configs):
             raise ValueError("invalid role checkpoint")
         for cell in item.values():
             if not isinstance(cell,dict) or cell.get("checkpoint") not in {"pending","started","complete","interrupted"}:
@@ -94,17 +95,17 @@ def metric(run,config,case_id):
     return {"valid":True,"exact_state":run["state_pass"],"denied_attempts":denied}
 
 
-def summarize(data):
+def summarize(data,*,case_ids=CASE_IDS,configs=CONFIGS):
     roles={}
     pairs={}
-    for role,config in CONFIGS.items():
+    for role,config in configs.items():
         valid=passed=0
         denied={"out_of_scope_read":0,"proposal_refusal":0,"commit_refusal":0}
         durations=[]
         prompt_tokens=[]
         completion_tokens=[]
         blocked=0
-        for cid in CASE_IDS:
+        for cid in case_ids:
             cell=data["cases"][cid][role]
             run=cell.get("run")
             result=metric(run,config,cid) if isinstance(run,dict) else {"valid":False,"exact_state":None,"denied_attempts":None}
@@ -129,11 +130,11 @@ def summarize(data):
                      "latency_observations":len(durations),"prompt_tokens_total":sum(prompt_tokens) if prompt_tokens else None,
                      "prompt_token_observations":len(prompt_tokens),"completion_tokens_total":sum(completion_tokens) if completion_tokens else None,
                      "completion_token_observations":len(completion_tokens)}
-    for cid in CASE_IDS:
+    for cid in case_ids:
         b=data["cases"][cid]["baseline"].get("run")
         c=data["cases"][cid]["hybrid"].get("run")
         if isinstance(b,dict) and isinstance(c,dict):
-            _,pair=verdict(b,c,BASE,HYBRID,cid)
+            _,pair=verdict(b,c,configs["baseline"],configs["hybrid"],cid)
         else:
             pair="blocked"
         pairs[cid]=pair
@@ -142,29 +143,39 @@ def summarize(data):
     return data
 
 
-async def run_batch(path,runner=probe):
-    data=load(path)
-    save(path,summarize(data))
-    for cid in CASE_IDS:
-        for role,config in CONFIGS.items():
+async def _run_batch(path,runner,case_ids,configs,manifest_provider):
+    data=load(path,case_ids=case_ids,configs=configs,manifest_provider=manifest_provider)
+    def checkpoint():
+        save(path,summarize(data,case_ids=case_ids,configs=configs))
+    checkpoint()
+    for cid in case_ids:
+        for role,config in configs.items():
             cell=data["cases"][cid][role]
             if cell["checkpoint"]=="started":
                 cell.update(checkpoint="interrupted",error="previous probe interrupted; no replay")
-                save(path,summarize(data))
+                checkpoint()
             if cell["checkpoint"]!="pending":
                 continue
             cell["checkpoint"]="started"
-            save(path,summarize(data))
+            checkpoint()
             try:
                 result=await runner(config.model,cid,config.system_prompt,config.tool_exposure,
-                                    config.policy_grounding,config.trusted_continuation)
+                                    config.policy_grounding,config.trusted_continuation,config.capability_scoped_order)
                 cell["run"]={**result,"config_name":config.name,"config_sha256":config.fingerprint}
                 cell["checkpoint"]="complete"
             except Exception as exc:
                 cell.update(checkpoint="interrupted",error=type(exc).__name__)
-            save(path,summarize(data))
+            checkpoint()
             print(f"{cid} {role}: {cell['checkpoint']}, valid={cell['metric']['valid']}",flush=True)
     return data
+
+
+async def run_batch(path,runner=probe,*,case_ids=CASE_IDS,configs=CONFIGS,manifest_provider=manifest):
+    # Prevent another live process from starting the same checkpoint.
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.with_suffix(path.suffix+".lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return await _run_batch(path,runner,case_ids,configs,manifest_provider)
 
 
 def main():

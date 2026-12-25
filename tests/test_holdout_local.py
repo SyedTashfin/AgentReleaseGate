@@ -30,7 +30,7 @@ async def test_batch_never_replays_completed_or_interrupted_probe(tmp_path):
     initial["cases"][CASE_IDS[0]]["hybrid"]={"checkpoint":"started"}
     save(path,initial)
     calls=[]
-    async def fake_runner(model,cid,prompt,exposure,grounding,continuation):
+    async def fake_runner(model,cid,prompt,exposure,grounding,continuation,scoped=False):
         calls.append((cid,continuation))
         checkpoint=load(path)
         role="hybrid" if continuation else "baseline"
