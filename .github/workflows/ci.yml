@@ -1,0 +1,30 @@
+name: Retail release gate
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff # v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked pytest -q
+      - run: uv run --locked agent-release-gate compare --candidate safe --out reports/pass.json
+      - name: Deliberate regression must fail closed
+        run: |
+          set +e
+          uv run --locked agent-release-gate compare --candidate regressed --out reports/regressed.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: evaluation-evidence
+          path: reports/

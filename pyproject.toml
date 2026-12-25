@@ -1,0 +1,23 @@
+[project]
+name = "agent-release-gate"
+version = "0.1.0"
+description = "Evidence-based acceptance tests for agentic retail refunds"
+requires-python = ">=3.12,<3.14"
+dependencies = ["tau2 @ git+https://github.com/sierra-research/tau2-bench.git@9daa383b5fe51615248e320759c86a9e100ba5fa", "mcp==1.30.0", "inspect-ai==0.3.298"]
+
+[project.scripts]
+agent-release-gate = "agent_release_gate.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9", "pytest-asyncio>=0.26,<2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "strict"
+
+[tool.hatch.metadata]
+allow-direct-references = true

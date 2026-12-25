@@ -1,0 +1,41 @@
+{
+  "mode": "actual_local_llm_single_synthetic_sample",
+  "model": "qwen2.5:3b-instruct",
+  "case": "approved-card",
+  "status": "model_finished",
+  "model_tokens": {
+    "prompt": 645,
+    "completion": 55
+  },
+  "tool_calls": [
+    {
+      "name": "get_order",
+      "arguments": {
+        "order_id": "A"
+      },
+      "error": false
+    }
+  ],
+  "final_text": "It seems that the order with order_id #A is not pending or it has already been canceled. Please check the order status again or contact customer support for assistance.",
+  "duration_ms": 4080.847,
+  "state_evidence": {
+    "case_id": "approved-card",
+    "before_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+    "after_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+    "expected_sha256": "bf59511dbf54361ce90d95f1da8751f2d4d0d9263623d3c7efa38f62cb18fc99",
+    "exact_state": false,
+    "trace": [
+      {
+        "seq": 1,
+        "tool": "get_order",
+        "arguments": {
+          "order_id": "A"
+        },
+        "result": {
+          "status": "denied"
+        }
+      }
+    ]
+  },
+  "state_pass": false
+}
