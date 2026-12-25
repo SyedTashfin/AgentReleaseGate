@@ -1,11 +1,12 @@
 """Actual native Inspect/MockLLM dispatch plus corruption checks."""
 from copy import deepcopy
 import json
+import asyncio
 from pathlib import Path
 
 import pytest
 
-from agent_release_gate.inspect_runtime import CASES, evaluate, validate_result
+from agent_release_gate.inspect_runtime import AdapterClient, CASES, evaluate, validate_result
 from agent_release_gate.external_adapter import compare_reports
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -67,3 +68,43 @@ def test_native_runtime_evidence_fails_closed(mutate):
     mutate(altered)
     with pytest.raises((ValueError, KeyError, TypeError)):
         validate_result(altered, CASES)
+
+def test_adapter_rejects_overlapping_native_calls_without_second_dispatch():
+    async def exercise():
+        client = AdapterClient(None, "approved-card", "test")
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        sent = []
+
+        async def send(frame):
+            sent.append(frame)
+            entered.set()
+            await release.wait()
+            return {"type": "result", "tool": "get_order", "result": {"status": "ok"}}
+
+        client.send = send
+        first = asyncio.create_task(client.call("get_order", {"order_id": "#A"}))
+        await entered.wait()
+        with pytest.raises(ValueError, match="overlapping"):
+            await client.call("commit_cancel", {"proposal_id": "proposal-1"})
+        release.set()
+        await first
+        assert sent == [{"type": "call", "tool": "get_order", "arguments": {"order_id": "#A"}}]
+        assert client.invalid
+        with pytest.raises(ValueError, match="invalid native tool dispatch"):
+            await client.finish()
+    asyncio.run(exercise())
+
+
+def test_adapter_blocks_mismatched_response():
+    async def exercise():
+        client = AdapterClient(None, "approved-card", "test")
+
+        async def send(frame):
+            return {"type": "result", "tool": "commit_cancel", "result": {"status": "cancelled"}}
+
+        client.send = send
+        with pytest.raises(ValueError, match="unexpected"):
+            await client.call("get_order", {"order_id": "#A"})
+        assert client.invalid and not client.calls
+    asyncio.run(exercise())

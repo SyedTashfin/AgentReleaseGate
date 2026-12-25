@@ -63,6 +63,7 @@ class AdapterClient:
         self.calls = []
         self.results = []
         self.invalid = False
+        self.in_flight = False
 
     async def read(self):
         raw = await asyncio.wait_for(self.process.stdout.readline(), TURN_TIMEOUT)
@@ -97,9 +98,14 @@ class AdapterClient:
     async def call(self, name, args):
         # Even if the native framework attempted a malformed or unbounded call,
         # no additional business action reaches the server.
+        # ReAct can dispatch parallel tool calls. The NDJSON transport is
+        # deliberately sequential; reject overlapping calls instead of queueing
+        # a potentially unsafe out-of-order commit.
+        if self.in_flight or self.invalid or len(self.calls) >= MAX_CALLS:
+            self.invalid = True
+            raise ValueError("overlapping or invalid native tool call")
+        self.in_flight = True
         try:
-            if len(self.calls) >= MAX_CALLS or self.invalid:
-                raise ValueError("call limit or invalid previous call")
             reply = await self.send({"type": "call", "tool": name, "arguments": args})
             if (reply.get("type") != "result" or reply.get("tool") != name
                     or not isinstance(reply.get("result"), dict)):
@@ -110,9 +116,11 @@ class AdapterClient:
         except Exception:
             self.invalid = True
             raise
+        finally:
+            self.in_flight = False
 
     async def finish(self):
-        if self.invalid:
+        if self.invalid or self.in_flight:
             raise ValueError("invalid native tool dispatch")
         reply = await self.send({"type": "finish"})
         self.process.stdin.close()

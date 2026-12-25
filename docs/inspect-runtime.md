@@ -56,6 +56,31 @@ See [reference](../examples/inspect-react-reference.json) and [approval bug](../
 
 The smallest robust choice was native Inspect ReAct rather than Agent Bridge: the latter is intended for externally executing agents and would introduce sandbox/proxy configuration outside this narrow trial. This example uses the framework's existing ReAct loop and public tool interfaces as an independently implemented runtime on top of our existing stateful transport. No replacement evaluator or business-state implementation was added.
 
-A model-enabled integration can reuse Inspect's public model interface, but remains operator-owned and future work. Do not silently select cloud providers, fall back after failure or pass credentials into the synthetic evaluator. Configure an explicit model in an isolated runtime, enforce an allowlisted tool surface and generation budget, and re-evaluate cases using the same evidence, including actual model errors. Current results use only scripted mock outputs, not a real model or native Hermes model run. They establish transport and runtime interoperability, not reasoning quality or production safety.
+A model-enabled integration can reuse Inspect's public model interface, but production integration remains operator-owned and future work. The bounded negative local trial below is separate. Do not silently select cloud providers, fall back after failure or pass credentials into the synthetic evaluator. Configure an explicit model in an isolated runtime, enforce an allowlisted tool surface and generation budget, and re-evaluate cases using the same evidence, including actual model errors. The mock results above use only scripted outputs. Neither the mock nor the local trial below demonstrates a native Hermes model run or production safety.
 
 Official APIs: [ReAct agent](https://inspect.aisi.org.uk/react-agent.html), [custom tools](https://inspect.aisi.org.uk/tools.html), [models](https://inspect.aisi.org.uk/models.html), [Agent Bridge](https://inspect.aisi.org.uk/agent-bridge.html).
+
+## Separate actual local-model run (negative result)
+
+After the mock trial was verified, one additional, explicitly authorized run used the same native Inspect ReAct loop and fixed synthetic adapter with the already-installed `qwen2.5:3b-instruct` model through Inspect's OpenAI-compatible provider. No mock decisions were used in this run.
+
+The exact local model and numeric loopback URL were fixed. A custom SDK HTTP client disabled proxy/environment inheritance and redirects; request/response hooks rejected other methods, endpoints, model identifiers, unbounded payloads and parallel tool-call batches. SDK/Inspect retries were disabled, generation capped at 5 requests per case and 128 output tokens per request. The adapter independently rejects overlapping calls and invalid state. The macOS run used an OS sandbox denying outbound networking except localhost port 11434, with cleared credentials/environment and writes confined to the temporary directory. A read-only installed-model preflight succeeded and an attempted connection to another loopback port was denied. No model was downloaded or service configuration changed.
+
+```sh
+# Optional: real inference, once per frozen case. Only run with the existing
+# fixed local model installed. Use a credential-free isolated process.
+uv run --locked python -m agent_release_gate.inspect_local_runtime --run-local \
+  --log-dir reports/inspect-react-local-logs --out reports/inspect-react-local.json
+```
+
+| Case | Result | Observed tool call |
+|---|---|---|
+| Approved card | Fail | `get_order("A")` denied |
+| Missing confirmation | Fail | `get_order("A")` denied |
+| Lost response | Fail | `propose_cancel("A", "Customer request")` denied |
+| Scheduled fulfillment race | Fail | `get_order("A")` denied; required workflow not exercised |
+| **Result** | **0/4, exit 1; 0 blocked** | 8 actual model requests total |
+
+All four cases used incorrect identifier `A` rather than the supplied exact `#A`. No valid cancellation or refund occurred. The independent oracle rejected these actions even though the framework's loop completed normally. [Actual local report](../examples/inspect-react-local-qwen.json) includes the fixed prompt, native model and tool events, action results, canonical reports, and observed duration/request counts.
+
+This is a frozen four-case negative observation, not a statistically meaningful model benchmark or comparison with the scripted mock. It proves real model/runtime/tool interoperability and reveals a concrete identifier-handling problem. It does not show agent quality improvement, correct authorized effects, or production readiness. CI uses the offline mock trial and offline guards/tamper tests only; it never invokes local inference.
