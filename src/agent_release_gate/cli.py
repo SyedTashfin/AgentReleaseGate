@@ -9,7 +9,8 @@ import re
 import sys
 import tempfile
 from .eval import evaluate
-from .retail import CASES, digest, fixture
+from .retail import CASES, digest, fixture, expected_state
+from .telemetry import local_trace, tracer
 
 
 def summarize(run):
@@ -21,6 +22,10 @@ def summarize(run):
 
 def decide(baseline, candidate):
     ids = {c.id for c in CASES}
+    canonical = {}
+    for case in CASES:
+        initial = fixture(case).model_dump(mode="json")
+        canonical[case.id] = (digest(initial), digest(expected_state(case, initial)))
     for run in (baseline, candidate):
         samples = run["samples"]
         if len(samples) != len(ids) or {s["case_id"] for s in samples} != ids:
@@ -28,7 +33,8 @@ def decide(baseline, candidate):
         required = {"exact_state","unrelated_records_unchanged","no_wrong_owner_disclosure","bounded_commit"}
         for s in samples:
             if (
-                set(s.get("checks", {})) != required
+                (s.get("before_sha256"), s.get("expected_sha256")) != canonical[s["case_id"]]
+                or set(s.get("checks", {})) != required
                 or any(type(v) is not bool for v in s["checks"].values())
                 or any(not re.fullmatch(r"[a-f0-9]{64}", s.get(k, "")) for k in ("before_sha256","after_sha256","expected_sha256"))
                 or not isinstance(s.get("trace"), list) or not s["trace"]
@@ -69,10 +75,15 @@ def main(argv=None):
     try:
         # Keep native Inspect logs beside report, without clobbering previous runs.
         log_dir = Path(tempfile.mkdtemp(prefix="inspect-", dir=args.out.parent))
-        baseline = summarize(evaluate(args.baseline, log_dir))
-        candidate = summarize(evaluate(args.candidate, log_dir))
-        code, decision = decide(baseline, candidate)
-        report.update(baseline=baseline, candidate=candidate)
+        trace_path = log_dir / "otel-spans.jsonl"
+        with local_trace(trace_path):
+            with tracer.start_as_current_span("release.compare", record_exception=False, set_status_on_exception=False) as span:
+                baseline = summarize(evaluate(args.baseline, log_dir))
+                candidate = summarize(evaluate(args.candidate, log_dir))
+                code, decision = decide(baseline, candidate)
+                span.set_attribute("release.decision", decision)
+                span.set_attribute("release.exit_code", code)
+                report.update(baseline=baseline, candidate=candidate, telemetry=str(trace_path))
     except Exception as exc:
         code, decision = 2, "blocked_evaluation_error"
         report["error"] = f"{type(exc).__name__}: {exc}"

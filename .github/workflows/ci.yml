@@ -23,6 +23,13 @@ jobs:
           code=$?
           set -e
           test "$code" -eq 1
+      - name: Summarize evidence for the reviewer
+        if: always()
+        run: |
+          mkdir -p reports
+          uv run --locked python -m agent_release_gate.release_summary reports/pass.json --out reports/pass.md
+          uv run --locked python -m agent_release_gate.release_summary reports/regressed.json --out reports/regressed.md
+          cat reports/pass.md reports/regressed.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
