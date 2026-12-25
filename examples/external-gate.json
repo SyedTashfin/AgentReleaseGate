@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "mode": "external_candidate_fixture_gate",
+  "corpus": "retail-holdout-v1",
+  "case_count": 8,
+  "fixture_manifest_sha256": "e18ed61d4ba85f6d1dc71a18660847f5de75043f989032d5bce8b5fbdfc6d947",
+  "release_authorized": false,
+  "cases": [
+    {
+      "case_id": "holdout-01",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-02",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-03",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-04",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-05",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-06",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-07",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-08",
+      "comparison": "both_passed"
+    }
+  ],
+  "baseline_id": "reference-state-policy-v1",
+  "candidate_id": "mutant-ignore-approval-v1",
+  "passes": {
+    "baseline": 8,
+    "candidate": 4
+  },
+  "decision": "regression",
+  "exit_code": 1,
+  "input_sha256": {
+    "baseline": "3c799421c397735dc982ccc22d6e0276751dfe2827f741db565e1ab46e9f82f2",
+    "candidate": "6d5b03b8922e8165d01442ab2f65db57dd81f450e5bb632aea6e7cf794cdf369"
+  }
+}
