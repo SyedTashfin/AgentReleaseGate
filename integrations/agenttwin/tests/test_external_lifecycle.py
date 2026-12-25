@@ -193,3 +193,14 @@ def test_report_symlink_no_clobber(temp):
     assert result.returncode==2
     assert target.read_bytes()==b"keep"
     assert not (temp/"s").exists()
+
+@pytest.mark.asyncio
+async def test_no_client_returns_blocked_empty_report(temp):
+    # Short internal timing; CLI operator config intentionally has higher minimums.
+    c={"candidate_id":"absent","turn_timeout_s":1,"suite_timeout_s":1}
+    path=temp/"s"
+    report,code=await x.serve(path,c)
+    assert code==2
+    assert report["rows"]==[]
+    assert report["summary"]["blocked"]==11
+    assert not path.exists()

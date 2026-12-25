@@ -282,11 +282,18 @@ async def verify(report,c):
         return 2
     return 0 if all(all(r["qualification"].values()) for r in report["rows"]) else 1
 
-async def execute(reader,writer,c,check=False):
+def empty_report(c):
     p=study.plan()
     rows=[]
-    report={"schema":VERSION,"plan_sha256":digest(p),"candidate_id":c["candidate_id"],
-            "config_sha256":digest(c),"planned":study.planned(),"rows":rows}
+    return {"schema":VERSION,"plan_sha256":digest(p),"candidate_id":c["candidate_id"],
+            "config_sha256":digest(c),"planned":study.planned(),"rows":rows,
+            "summary":summary(rows,p["cases"])}
+
+
+async def execute(reader,writer,c,check=False):
+    p=study.plan()
+    report=empty_report(c)
+    rows=report["rows"]
     try:
         async with asyncio.timeout(c["suite_timeout_s"]):
             hello=await receive(reader,c["turn_timeout_s"])
@@ -350,7 +357,10 @@ async def serve(path,c,check=False):
     try:
         print("ready: waiting for separately started candidate",flush=True)
         async with server:
-            return await asyncio.wait_for(result,c["suite_timeout_s"]+c["turn_timeout_s"])
+            try:
+                return await asyncio.wait_for(result,c["suite_timeout_s"]+c["turn_timeout_s"])
+            except TimeoutError:
+                return (None if check else empty_report(c)),2
     finally:
         if path.exists() and path.stat().st_ino==inode and stat.S_ISSOCK(path.stat().st_mode):
             path.unlink()
