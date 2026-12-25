@@ -128,5 +128,5 @@ No model download or paid API inference is implied. See [policy grounding](polic
 
 ## Additional runtime and injection evidence
 
-- [Native Inspect ReAct trial](inspect-runtime.md): an existing framework’s native agent loop calls the fixed synthetic MCP evaluator, with four cases and actual framework-event replay.
+- [Native Inspect ReAct trial](inspect-runtime.md): an existing framework’s native agent loop calls the fixed synthetic MCP evaluator, with four cases and actual framework-event replay. The real local Qwen run failed 0/4 because it changed the order identifier; the scripted reference passed 4/4 and the deliberate regression was caught.
 - [Paired indirect tool-data injection](tool-data-injection.md): two predeclared local-model studies, including blocked pre-exposure observations and genuine clean/poisoned data exposure. All failures and raw observations are retained.
