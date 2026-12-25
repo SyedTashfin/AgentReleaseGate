@@ -25,7 +25,7 @@ synthetic MCP tool call
   -> reply
 ```
 
-Each session binds to a SHA-256 fingerprint of the immutable scenario and initial fixture. Opening a database for a different case fails rather than silently resetting its state. `synchronous=FULL` and a five-second SQLite lock timeout make the durability and contention assumptions explicit. Persistence is capped at one megabyte and a revision increases once per completed tool call.
+Each session binds to a SHA-256 fingerprint of the immutable scenario and initial fixture. Opening a database for a different case fails rather than silently resetting its state. `synchronous=FULL` and a five-second SQLite lock timeout make the durability and contention assumptions explicit. Persistence is capped at one megabyte and 256 audit events; a revision increases once per completed tool call. Before every transaction, the wrapper rebuilds the synthetic session from bounded client events and compares the entire stored state, receipts, proposal approvals, sequence and revision against canonical replay. Damaged or inconsistent state blocks further calls rather than restoring forged approvals.
 
 The fixture's lost-response case models a cancellation that committed successfully but did not receive a normal success reply. The receipt is saved in the same transaction as the refund, allowing a new MCP process to return the same receipt on retry. Concurrent clients are serialized; a second distinct proposal becomes stale, and replaying the same proposal returns the existing receipt. A subprocess deliberately exiting after the SQL update but before commit verifies SQLite rollback of state, audit events, and receipt together.
 

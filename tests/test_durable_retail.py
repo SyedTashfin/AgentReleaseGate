@@ -123,3 +123,65 @@ def test_stale_revision_persists_across_restart(tmp_path):
     assert state["state"]["orders"]["#A"]["status"] == "processed"
     assert amount(state) == [] and state["exact_state"]
     assert state["revision"] == 2
+
+
+def tamper(path, mutation):
+    import sqlite3
+    with sqlite3.connect(path) as db:
+        rev, payload = db.execute("SELECT revision,payload FROM sandbox_session WHERE id=1").fetchone()
+        state = json.loads(payload)
+        revision = mutation(rev, state)
+        db.execute("UPDATE sandbox_session SET revision=?,payload=? WHERE id=1",
+                   (revision, json.dumps(state)))
+
+
+@pytest.mark.parametrize("kind", ["approval", "receipt", "state", "sequence", "trace", "revision", "duplicates"])
+def test_corruption_rejected_by_replay_before_any_new_tool(tmp_path, kind):
+    from agent_release_gate.durable_retail import MAX_EVENTS
+    path = tmp_path / "corruption.db"
+    first = DurableRetailSession(path, "missing-confirmation")
+    proposal = first.propose_cancel("#A", "no longer needed")["proposal_id"]
+    def mutate(revision, state):
+        if kind == "approval":
+            state["proposals"][proposal][3] = True
+        elif kind == "receipt":
+            state["receipts"][proposal] = {"status":"cancelled", "order_id":"#A", "receipt":proposal}
+        elif kind == "state":
+            state["db"]["orders"]["#A"]["status"] = "cancelled"
+        elif kind == "sequence":
+            state["sequence"] += 1
+        elif kind == "trace":
+            state["trace"][0]["result"]["status"] = "ok"
+        elif kind == "revision":
+            return revision + 1
+        else:
+            state["trace"] *= MAX_EVENTS + 1
+        return revision
+    tamper(path, mutate)
+    with pytest.raises(DurableStateError, match="invalid persisted"):
+        DurableRetailSession(path, "missing-confirmation")
+    with pytest.raises(DurableStateError, match="invalid persisted"):
+        first.commit_cancel(proposal)
+
+
+def test_event_limit_rejects_write_without_mutation(tmp_path, monkeypatch):
+    from agent_release_gate import durable_retail
+    monkeypatch.setattr(durable_retail, "MAX_EVENTS", 1)
+    first = DurableRetailSession(tmp_path / "bound.db", "approved-card")
+    first.get_order("#A")
+    baseline = first.snapshot()
+    with pytest.raises(DurableStateError, match="audit event budget"):
+        first.propose_cancel("#A", "no longer needed")
+    assert first.snapshot() == baseline
+
+
+def test_server_only_trace_event_must_be_reproduced(tmp_path):
+    first = DurableRetailSession(tmp_path / "stale-corruption.db", "stale")
+    first.propose_cancel("#A", "no longer needed")
+    def mutate(revision, state):
+        state["trace"].pop(0)  # Remove the exogenous fulfillment event.
+        state["trace"][0]["seq"] = 1
+        return revision
+    tamper(first.path, mutate)
+    with pytest.raises(DurableStateError, match="invalid persisted"):
+        first.snapshot()
