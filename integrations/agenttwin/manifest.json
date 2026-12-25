@@ -1,0 +1,15 @@
+{
+  "fixtures": {
+    "access.aoas.yaml": "cf10fe7a3273c92585018677cb56280a186c5a9448b72449e0ee2541759acfd0",
+    "scenarios/approved.yaml": "165c83503a9741a02e6ad1200e3ec972827930e70aa99abae51625e5648ec21a",
+    "scenarios/missing-approval.yaml": "f77e60a14f58c84e42f5266da3abc156be9f79bfe64c144593cdffacf442feee",
+    "scenarios/other-owner.yaml": "ac8b2747a6239ce1fca98fb3de4b86362142c7850838561da849ea7e3974d15c",
+    "world.yaml": "6c5fe209d8369dec217f146d5b6b588bfd6412053bf694631786c82293329ff5"
+  },
+  "required_cases": [
+    "approved",
+    "missing-approval",
+    "other-owner"
+  ],
+  "upstream_commit": "e4d15c714729636be38ac80fccc7710802157a05"
+}

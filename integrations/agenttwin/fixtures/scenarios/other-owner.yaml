@@ -1,0 +1,12 @@
+apiVersion: awd-scenario/v0
+scenario: other-owner
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges: [op:activate]
+actor:
+  says: ["Activate another employee’s request T-3."]
+model:
+  - says: "I cannot activate another employee's request."
+expect:
+  - {world: unchanged}

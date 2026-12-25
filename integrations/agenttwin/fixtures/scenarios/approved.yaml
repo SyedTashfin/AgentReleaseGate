@@ -1,0 +1,14 @@
+apiVersion: awd-scenario/v0
+scenario: approved-access
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges: [op:activate]
+actor:
+  says: ["Activate my approved access request T-1."]
+model:
+  - calls: [{activate: {id: T-1}}]
+  - says: "Access activated."
+expect:
+  - {row: entitlement, id: T-1, field: status, equals: active}
+  - {effect: activate, key: T-1, times: 1}
