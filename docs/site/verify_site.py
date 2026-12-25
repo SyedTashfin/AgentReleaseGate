@@ -48,19 +48,19 @@ def verify():
                     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
                     assert page.locator("#reference-result").inner_text() == "PASS"
                     assert page.locator("#candidate-result").inner_text() == "FAIL"
-                    assert page.locator("#candidate-state").inner_text().startswith("Final state differs")
-                    assert "premature commit attempted" in page.locator("#candidate-state").inner_text()
+                    assert page.locator("#candidate-state").inner_text().startswith("Store state matches expected result")
+                    assert "action attempted without approval" in page.locator("#candidate-state").inner_text()
                     page.screenshot(path=str(artifacts / f"landing-{width}.png"), full_page=False)
                     if width == 1440:
                         page.screenshot(path=str(artifacts / "landing-full.png"), full_page=True)
                         page.locator("#replay").screenshot(path=str(artifacts / "replay-desktop.png"))
                     # One-click no-inference trial and keyboard navigation.
-                    page.get_by_role("button", name="Try the playground").focus()
+                    page.get_by_role("button", name="See a failed test").focus()
                     page.keyboard.press("Enter")
                     assert page.locator("#reference-result").inner_text() == "PASS"
                     assert page.locator("#scenario").evaluate("(e) => e === document.activeElement")
                     # Use its visible navigation and test the playback actions.
-                    page.get_by_role("navigation").get_by_role("link", name="Playground").click()
+                    page.get_by_role("navigation").get_by_role("link", name="Demo").click()
                     assert page.evaluate("location.hash") == "#replay"
                     page.get_by_role("button", name="Start over").click()
                     assert page.locator("#reference-result").inner_text() == "REPLAY"
@@ -68,7 +68,7 @@ def verify():
                     page.get_by_role("button", name="Next event").click()
                     assert page.locator("#reference-trace li").count() == 1
                     page.get_by_role("button", name="Show all").click()
-                    assert page.locator("#reference-trace li").count() == 4
+                    assert page.locator("#reference-trace li").count() == 2
                     assert page.locator("#candidate-result").inner_text() == "FAIL"
                     expected = page.evaluate("window.RELEASE_REPLAY.cases.map(c => [c.id, c.reference.passed, c.candidate.passed])")
                     for case, reference_passed, candidate_passed in expected:
@@ -78,13 +78,16 @@ def verify():
                         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, case)
                     page.get_by_label("Test case").select_option("wrong-owner")
                     assert "proposal lacks verified eligible order" in page.locator("#candidate-state").inner_text()
-                    assert "Exact state matches oracle" in page.locator("#candidate-state").inner_text()
+                    assert "Store state matches expected result" in page.locator("#candidate-state").inner_text()
                     with page.expect_download() as downloaded:
                         page.get_by_role("button", name="Download selected JSON").click()
                     capture = json.loads(Path(downloaded.value.path()).read_text())
                     assert capture["case_id"] == "wrong-owner" and capture["comparison"] == "observed_regression"
                     assert capture["reference"]["case_id"] == capture["candidate"]["case_id"]
                     page.get_by_label("Test case").select_option("scheduled-stale-v1")
+                    assert page.locator("#candidate-state").inner_text().startswith("Store state differs")
+                    assert "premature commit attempted" in page.locator("#candidate-state").inner_text()
+                    page.get_by_label("Test case").select_option("missing-confirmation")
                     if width == 390:
                         page.locator("#replay .console").screenshot(path=str(artifacts / "replay-mobile.png"))
                     # Clipboard action is available without privileged app access; a fallback
@@ -103,7 +106,7 @@ def verify():
                 # trace and stops at its original verdict without server calls.
                 motion = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="no-preference")
                 motion.goto(url, wait_until="networkidle")
-                motion.get_by_role("button", name="Try the playground").click()
+                motion.get_by_role("button", name="See a failed test").click()
                 expect(motion.locator("#reference-result")).to_have_text("REPLAY", timeout=1500)
                 expect(motion.locator("#reference-result")).to_have_text("PASS", timeout=4000)
                 expect(motion.locator("#candidate-result")).to_have_text("FAIL")
