@@ -89,3 +89,6 @@ deployment authentication. The model endpoint is AgentTwin's ephemeral
 loopback script server. No real inference, credentials, personal data or paid
 calls. Replaying a captured trace verifies consistency under a trusted
 runner, not authenticity of wholly fabricated evidence.
+
+[Connect an independently started candidate](../external_client/README.md):
+run the required suite using the local protocol or standard MCP stdio shim.
