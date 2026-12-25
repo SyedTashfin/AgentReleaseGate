@@ -4,7 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
-from .release_summary import MAX_REPORT_BYTES, render_report
+from .release_summary import render_report
+from .artifact_json import load_artifact
 from .retail import CASES
 
 REPORT_URI = "release://evidence/current"
@@ -14,12 +15,9 @@ REVIEW_PROMPT = "review_agent_release_v1"
 def snapshot(report_path: Path):
     """Load one operator-selected immutable snapshot; the client cannot select paths."""
     try:
-        # Fixed operator-selected path, not provided via tools. Read only a bounded prefix.
-        with report_path.open("rb") as stream:
-            raw = stream.read(MAX_REPORT_BYTES + 1)
-        if len(raw) > MAX_REPORT_BYTES:
-            raise ValueError("oversized report")
-        report = json.loads(raw)
+        # Fixed operator-selected path, not provided via tools. Shared strict,
+        # bounded parser preserves the exact artifact bytes for the digest.
+        report, raw = load_artifact(report_path)
         render_report(report)  # recompute gate decision, validate case set and canonical fixture
         baseline = {s["case_id"]: s for s in report["baseline"]["samples"]}
         candidate = {s["case_id"]: s for s in report["candidate"]["samples"]}
@@ -37,7 +35,7 @@ def snapshot(report_path: Path):
             ],
             "scope": "deterministic synthetic retail fixture gate; not production authorization or model accuracy",
         }
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
         return {"schema_version": 1, "status": "blocked_invalid_evidence",
                 "release_allowed_by_fixture_gate": False,
                 "scope": "no verified release evidence"}

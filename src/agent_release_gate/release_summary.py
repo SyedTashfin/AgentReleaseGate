@@ -1,12 +1,10 @@
 """Render independently checked CI evidence into a concise Markdown release summary."""
 import argparse
 import hashlib
-import json
 from pathlib import Path
 from .cli import decide
 from .retail import CASES
-
-MAX_REPORT_BYTES = 2_000_000
+from .artifact_json import MAX_REPORT_BYTES, load_artifact
 
 
 def render_report(report):
@@ -42,14 +40,10 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.report.stat().st_size > MAX_REPORT_BYTES:
-            raise ValueError("oversized report")
-        data = args.report.read_bytes()
-        if len(data) > MAX_REPORT_BYTES:
-            raise ValueError("oversized report")
-        summary = render_report(json.loads(data))
+        report, data = load_artifact(args.report)
+        summary = render_report(report)
         args.out.write_text(summary + "\nEvidence SHA-256: `" + hashlib.sha256(data).hexdigest() + "`\n")
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
         args.out.write_text("## Agent release gate\n\n**BLOCK** — invalid or incomplete evidence.\n")
         return 2
     return 0
