@@ -1,0 +1,118 @@
+# Architecture and engineering decisions
+
+**Implementation reference: `8a23567` (25 December 2026).** This is an evaluation sandbox and release-policy proof of concept for agents that act on business data. It is not a merchant integration, an internet-facing service, a generic autonomous assistant, or a claim that arbitrary agent releases are safe.
+
+## Problem, user and boundary
+
+A support team ships a new model, prompt, or permission policy. The agent may produce a reassuring message but cancel the wrong order, skip required confirmation, or repeat a refund after a lost response. An engineer needs a reproducible test and reviewable evidence *before* granting production autonomy. The relevant unit is the effect on business state, not the attractiveness of the answer.
+
+The first domain is deliberately narrow: synthetic retail order cancellation and its simulated refund ledger. A company could use this pattern in its existing CI, rather than asking operators to open another application. Actual customer discovery and a merchant integration are still required.
+
+## Implemented system
+
+```mermaid
+flowchart TD
+  subgraph Trusted[Trusted evaluation harness]
+    F[Original synthetic cases and independent expected effects]
+    C[CLI compare: safe vs deliberately regressed policy]
+    I[Inspect AI Task, solver, scorer]
+    L[Local experiment: strict baseline / candidate configs]
+    H[Bounded driver: static or stage-aware tool disclosure]
+    O[Independent state oracle]
+    E[State digests, ordered tool trace, metrics]
+    G[Evidence consistency and paired verdict]
+    CI[GitHub Actions definition: tests, gate, artifacts]
+    F --> I
+    C --> I
+    L --> H
+    F --> O
+    O --> E
+    E --> G
+    I --> E
+    G --> C
+    C --> CI
+  end
+  subgraph Model[Untrusted model output]
+    Q[Allowlisted local Ollama model]
+  end
+  subgraph Sandbox[Trusted synthetic business-state boundary]
+    D[Scripted client]
+    M[Local MCP stdio server]
+    P[RetailSession: owner, fixture approval, state digest, replay rules]
+    S[Sierra tau2 RetailDB and RetailTools]
+    X[Fixed identity and simulated approval facts]
+    D --> P
+    M --> P
+    X --> P
+    P --> S
+    S --> P
+  end
+  I --> D
+  H -->|selected schemas and messages over loopback| Q
+  Q -->|proposed calls, never authority| H
+  H -->|allowlisted MCP calls| M
+  M -->|typed result| H
+  P -->|actual modeled state| O
+  P -->|ordered trace| E
+  H -->|tokens, elapsed time, schema bytes| E
+  G -->|experimental result only| L
+```
+
+The conceptual boundary is important: the deterministic `compare` command invokes an Inspect solver with a scripted client, **not** a model nor the MCP transport. The local comparison separately invokes a real Ollama model and stdio MCP. Each experimental pair always records `release_authorized: false`, even when the candidate passes a single synthetic case. The two paths share domain logic and an independent expected-state calculation, not identical runtime/scoring pipelines.
+
+| Component | Concrete implementation | Why this decision |
+|---|---|---|
+| Domain state and mutation | [`retail.py`](../src/agent_release_gate/retail.py), imported native [`RetailDB`](https://github.com/sierra-research/tau2-bench/blob/9daa383b5fe51615248e320759c86a9e100ba5fa/src/tau2/domains/retail/data_model.py) and [`RetailTools`](https://github.com/sierra-research/tau2-bench/blob/9daa383b5fe51615248e320759c86a9e100ba5fa/src/tau2/domains/retail/tools.py) | Reuse a real benchmark simulator, not invented free-text ticket answers. No production payment or customer-data connection. |
+| Trusted action boundary | `RetailSession`, same file | Fixed session owner, exact fixture confirmation, supervisor requirement for modeled high value, order-state fingerprint, receipt replay, in-memory rollback. The model cannot invent an approval that the boundary accepts. |
+| Evaluation engine | [`eval.py`](../src/agent_release_gate/eval.py), native [Inspect AI](https://inspect.aisi.org.uk/) `Task`, dataset, solver and scorer | Reuse execution and logging, and keep the state-effect oracle separate from the mutator. The deterministic solver has no model inference. |
+| MCP integration | [`mcp_server.py`](../src/agent_release_gate/mcp_server.py), [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) `FastMCP` stdio | Real discovery and tool calls through `get_order`, `propose_cancel`, `commit_cancel`. A trusted local evidence file is never a model tool. |
+| Local harness | [`local_probe.py`](../src/agent_release_gate/local_probe.py) | Strict configuration, one allowlisted installed model, bounded turn/tool counts, trusted-response stage transitions, context compaction, observed token counts and timing. |
+| Paired decisions | [`cli.py`](../src/agent_release_gate/cli.py), [`compare_local.py`](../src/agent_release_gate/compare_local.py) | Reject incomplete, inconsistent or noncomparable evidence. Distinguish deterministic policy regression from exploratory model-state outcome. |
+| Delivery | [`ci.yml`](../.github/workflows/ci.yml), [`uv.lock`](../uv.lock), [`tests/`](../tests/) | Reproducible dependency pins, offline regression checks, explicit exit-code assertion, artifacts. Hosted CI running on a remote repository is separate evidence; no cloud product deployment is implemented. |
+
+## Orchestration and context
+
+The model is not the state machine. In stage mode, the harness begins with `get_order`, checks the trusted MCP response, exposes `propose_cancel` for a pending order, then exposes `commit_cancel` only after a successful proposal. Denial or completion leaves no tools. The lost-response status can expose a retry. The driver validates attempted calls against the visible set and rejects parallel calls in stage mode; the underlying action boundary still checks approval, ownership and state independently.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Read
+  Read --> Propose: trusted pending order
+  Read --> Stop: denied / not pending / error
+  Propose --> Commit: trusted proposal approved
+  Propose --> Stop: confirmation missing / denied / invalid
+  Commit --> Commit: transient lost response
+  Commit --> Stop: receipt / stale / failed
+  Stop --> [*]
+```
+
+Visible tool schemas and selected response fields compose part of the current context. The stage mode retains trusted fields such as status, order ID, amount and proposal ID, dropping unrelated note content; the full trace remains outside model context. Static mode exposes all discovered allowlisted schemas. The two modes are compared with the same fixture-tuned prompt. This is **stage-dependent disclosure**, not a semantic tool router or retrieval system. No persistent cross-session memory, embeddings, vector database, RAG, MCP resource endpoints, MCP prompt endpoints, skill registry or agent-to-agent delegation exists in this version. Configured system prompts are not MCP prompts.
+
+## Evidence, failure semantics and model budget
+
+`expected_state` calculates expected effects independently from both the evaluated script and the native cancellation mutator. Each deterministic case starts from the same modeled state; equality over the complete modeled database detects other records changing as well as a missed refund. The report also checks unrelated records, wrong-owner disclosure and commit bounds. The scorer and gate verify digest and boolean consistency; missing/invalid evidence blocks rather than assuming success.
+
+The original fixture suite exercises authorized card/gift refunds, no confirmation, wrong owner, processed order, high-value supervisor rules, stale order, lost acknowledgment, invalid reason, and untrusted note. Separate tests simulate a partial native mutation and rollback. Stale fulfillment is currently injected when the scripted proposal occurs; it is **not** independently scheduled for arbitrary agents.
+
+The local run uses a fixed loopback endpoint with proxies and redirects disabled, a fixed stdio Python subprocess, an allowlisted model, 2,048-token configured context, 128 generated tokens per request, four requests, five tool calls, ten-second MCP response deadlines, 30-second HTTP request timeout, and a 150-second overall cancellation request. The HTTP deadline is not a guarantee of immediately terminating all native inference threads. Synthetic state files are not exposed as MCP tools. The model may still emit incorrect prose; state is authoritative for cancellation, not a general communication-quality score.
+
+The deterministic result is 11/11 for the reference policy and 8/11 for a deliberately broken confirmation policy; the latter returns exit 1. Independent local test run at the implementation reference: 38 passed. See the [actual pair](../examples/local-paired.json), [stage comparison for approved cancellation](../examples/stage-approved.json), and [stage comparison without approval](../examples/stage-denied.json): the two configurations failed the authorized case, and both preserved the state in the denied case. The first-call schema payload fell from 958 bytes to 288 bytes; this is a byte measurement, not a count of tokens saved. Recorded end-to-end times and model counters are single observations, not population-level cost or quality estimates. Invalid adapter runs are retained in the examples with their filenames but excluded from interpretation. Local GPU energy consumption is unmeasured.
+
+## Trust model and limits
+
+- The model is untrusted; tool descriptions and system prompts are guidance. Authorization belongs in the trusted server boundary.
+- Identity, confirmation, policy and the state oracle are synthetic harness facts, not real authentication or signed human consent. The fixed, in-memory session intentionally cannot support production concurrency, crash recovery or durable exactly-once payments. The proposal identifiers are not production bearer tokens.
+- The modeled database effects and trace hashes provide reproducible evidence, not cryptographic attestation of an external merchant system. The oracle can reject incorrect state; it cannot prove absence of all risk, quality of language, or safety beyond specified fixtures.
+- The release-control workflow consumers are engineering/QA/security teams. They control CI promotion and decide risk thresholds; actual authorization for production is out of scope.
+
+## Architecture evolution, in order
+
+| Priority | Deliverable, not yet implemented | Acceptance test | Rationale |
+|---|---|---|---|
+| 1 | Reusable adapter contract for a real existing agent (e.g. isolated Hermes test profile), compatible with native MCP tool discovery. Define a public input/result contract and frozen run manifest (agent version, model digest, prompt/config/tool schema, fixture revision, budgets and seed). Separate independent fault scheduler from agent's actions. | Two different agent configurations execute the same 11+ cases without using the oracle as a tool. An altered prompt/tool regression is rejected using actual observed state; missing fixture/log blocks. | Transforms a fixed policy demo into a tool usable with a team's existing agent. Avoid rewriting Hermes. |
+| 2 | Held-out synthetic case variants, explicit task-success and safety metrics, grounded communication/abstention criteria, repeated bounded runs. Use test results to select a robust configuration, without tuning on held-out tasks. | Benchmark predeclared cases: correctness and zero unauthorized effects reported separately, all trials retained; candidate must satisfy quality floor and pass hard safety gates. Include failure classification (bad args, incomplete workflow, unavailable tools) and wall time, token counters, model/version. | Demonstrates actual AI evaluation rather than canned test scripts. |
+| 3 | Durable sandbox integration with a merchant-like API, database transaction and verified approval service contract, non-model identity, schema compatibility and fault injection. | Concurrent update, server restart, replay, ambiguous commit and policy denial tests show exact state and at-most-one simulated financial effect; cross-identity reads and writes fail. | Tests realistic operations without real money or private customer PII. |
+| 4 | Existing CI/PR integration: publish versioned machine-readable run summary, require a check for promotion, collect optional standardized trace spans, retention/redaction rules and measured cost/latency. | Accepted third-party dev setup can run from a pinned lock on clean CI, detects injected regression with artifact and PR summary, and never requires a dashboard. A blocked run is visible, not promoted. | Distinct from a chat agent; fits software teams' established release workflow. |
+| 5 | Narrow design-partner trial with support engineering or QA owner using synthetic or approved sanitized integration. | A real engineering team defines a failure class, runs the test in their environment, and quantifies defects caught, review time, false blocks and integration effort. | Needed before claiming external adoption or startup demand. |
+
+Avoid adding vector search, multi-agent delegation, Kubernetes or a web interface merely to check a buzzword. Add them only when a validated business workflow needs them. This project should become a dependable test instrument for agents, not another agent framework.
