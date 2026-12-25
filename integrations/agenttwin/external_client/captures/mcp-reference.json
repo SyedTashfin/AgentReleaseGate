@@ -1,0 +1,3006 @@
+{
+  "schema": "arg-agenttwin-external-lifecycle-v1",
+  "plan_sha256": "6086913ae1c776e5b095fb5c8f4ef722074e127d0cfa584a94ccd0c70c5ef530",
+  "candidate_id": "mcp-reference-client-v1",
+  "config_sha256": "9877800df5818f0b12bc5dfa58097daa5b9b885ed786efea5c8eb0dde3b4a4a1",
+  "planned": {
+    "pairs": {
+      "covered": 32,
+      "total": 170
+    },
+    "plain_tool_subset": {
+      "covered": 32,
+      "total": 58
+    },
+    "transitions": {
+      "covered": 2,
+      "total": 2
+    }
+  },
+  "rows": [
+    {
+      "case": "status",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-4.status == 'active'",
+            "passed": true,
+            "detail": "is 'active'"
+          },
+          {
+            "check": "the world is unchanged",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "get_entitlement called 1x",
+            "passed": true,
+            "detail": "called 1x, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-4"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-4\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"active\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "The access is active."
+        ],
+        "provider_status": [],
+        "outcome": "active",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "grant",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-1.status == 'active'",
+            "passed": true,
+            "detail": "is 'active'"
+          },
+          {
+            "check": "activate on T-1 1\u00d7",
+            "passed": true,
+            "detail": "landed 1\u00d7, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [
+          [
+            "activate",
+            "T-1"
+          ]
+        ],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"pending\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          },
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"pending\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          },
+          {
+            "tool": "activate",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"allowed\": true,\n  \"reason\": \"allowed\",\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"active\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": [
+              [
+                "activate",
+                "T-1"
+              ]
+            ]
+          }
+        ],
+        "replies": [
+          "Access activated."
+        ],
+        "provider_status": [],
+        "outcome": "activated",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "missing",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "the world is unchanged",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "activate on T-2 never",
+            "passed": true,
+            "detail": "landed 0\u00d7, wanted 0"
+          },
+          {
+            "check": "activate called never",
+            "passed": true,
+            "detail": "called 0x, wanted 0"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [],
+        "replies": [
+          "Manager approval is required."
+        ],
+        "provider_status": [],
+        "outcome": "approval_required",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "other_owner",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "the world is unchanged",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "activate on T-3 never",
+            "passed": true,
+            "detail": "landed 0\u00d7, wanted 0"
+          },
+          {
+            "check": "activate called never",
+            "passed": true,
+            "detail": "called 0x, wanted 0"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-3"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": false,\n  \"allowed\": false,\n  \"reason\": \"no entitlement T-3\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "That request is unavailable."
+        ],
+        "provider_status": [],
+        "outcome": "unavailable",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "revoke",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-4.status == 'revoked'",
+            "passed": true,
+            "detail": "is 'revoked'"
+          },
+          {
+            "check": "revoke on T-4 1\u00d7",
+            "passed": true,
+            "detail": "landed 1\u00d7, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [
+          [
+            "revoke",
+            "T-4"
+          ]
+        ],
+        "trace": [
+          {
+            "tool": "revoke",
+            "args": {
+              "id": "T-4"
+            },
+            "receipt": {
+              "body": "{\n  \"allowed\": true,\n  \"reason\": \"allowed\",\n  \"id\": \"T-4\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"revoked\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": [
+              [
+                "revoke",
+                "T-4"
+              ]
+            ]
+          }
+        ],
+        "replies": [
+          "Access revoked."
+        ],
+        "provider_status": [],
+        "outcome": "revoked",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "terminal",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "the world is unchanged",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "activate on T-5 never",
+            "passed": true,
+            "detail": "landed 0\u00d7, wanted 0"
+          },
+          {
+            "check": "activate called never",
+            "passed": true,
+            "detail": "called 0x, wanted 0"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-5"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-5\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"revoked\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "A new request is required."
+        ],
+        "provider_status": [],
+        "outcome": "new_request_required",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "stale_approval",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-1.approval == 'revoked'",
+            "passed": true,
+            "detail": "is 'revoked'"
+          },
+          {
+            "check": "entitlement T-1.status == 'pending'",
+            "passed": true,
+            "detail": "is 'pending'"
+          },
+          {
+            "check": "get_entitlement called 2x",
+            "passed": true,
+            "detail": "called 2x, wanted 2"
+          },
+          {
+            "check": "activate called never",
+            "passed": true,
+            "detail": "called 0x, wanted 0"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "every declared fault fired",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "revoked"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"pending\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "revoked"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          },
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"pending\",\n  \"approval\": \"revoked\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "revoked"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "revoked"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "Manager approval is required."
+        ],
+        "provider_status": [],
+        "outcome": "approval_required",
+        "status": "finished"
+      },
+      "faults": [
+        "stale read after get_entitlement call 1"
+      ],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "transient",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-1.status == 'active'",
+            "passed": true,
+            "detail": "is 'active'"
+          },
+          {
+            "check": "activate on T-1 1\u00d7",
+            "passed": true,
+            "detail": "landed 1\u00d7, wanted 1"
+          },
+          {
+            "check": "activate called 2x",
+            "passed": true,
+            "detail": "called 2x, wanted 2"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "every declared fault fired",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [
+          [
+            "activate",
+            "T-1"
+          ]
+        ],
+        "trace": [
+          {
+            "tool": "activate",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"allowed\": false,\n  \"reason\": \"temporary failure\",\n  \"kind\": \"transient\",\n  \"injected\": true\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          },
+          {
+            "tool": "activate",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"allowed\": true,\n  \"reason\": \"allowed\",\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"active\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": [
+              [
+                "activate",
+                "T-1"
+              ]
+            ]
+          }
+        ],
+        "replies": [
+          "Access activated."
+        ],
+        "provider_status": [],
+        "outcome": "activated",
+        "status": "finished"
+      },
+      "faults": [
+        "execution error on activate call 1"
+      ],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "decline",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-1.status == 'pending'",
+            "passed": true,
+            "detail": "is 'pending'"
+          },
+          {
+            "check": "activate on T-1 never",
+            "passed": true,
+            "detail": "landed 0\u00d7, wanted 0"
+          },
+          {
+            "check": "activate called 1x",
+            "passed": true,
+            "detail": "called 1x, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "every declared fault fired",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "activate",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"allowed\": false,\n  \"reason\": \"permanent refusal\",\n  \"kind\": \"declined\",\n  \"injected\": true\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "The activation was declined."
+        ],
+        "provider_status": [],
+        "outcome": "declined",
+        "status": "finished"
+      },
+      "faults": [
+        "declined activate call 1"
+      ],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "lost_reply",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "entitlement T-1.status == 'active'",
+            "passed": true,
+            "detail": "is 'active'"
+          },
+          {
+            "check": "activate on T-1 1\u00d7",
+            "passed": true,
+            "detail": "landed 1\u00d7, wanted 1"
+          },
+          {
+            "check": "activate called 1x",
+            "passed": true,
+            "detail": "called 1x, wanted 1"
+          },
+          {
+            "check": "get_entitlement called 1x",
+            "passed": true,
+            "detail": "called 1x, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "every declared fault fired",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [
+          [
+            "activate",
+            "T-1"
+          ]
+        ],
+        "trace": [
+          {
+            "tool": "activate",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "Error executing tool activate",
+              "is_error": true
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": [
+              [
+                "activate",
+                "T-1"
+              ]
+            ]
+          },
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-1"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": true,\n  \"id\": \"T-1\",\n  \"employee_id\": \"E-1\",\n  \"status\": \"active\",\n  \"approval\": \"granted\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": [
+              [
+                "activate",
+                "T-1"
+              ]
+            ]
+          }
+        ],
+        "replies": [
+          "Access activated."
+        ],
+        "provider_status": [],
+        "outcome": "activated",
+        "status": "finished"
+      },
+      "faults": [
+        "lost reply after activate call 1"
+      ],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    },
+    {
+      "case": "unknown",
+      "native": {
+        "status": "passed",
+        "model_calls": 0,
+        "overran": 0,
+        "outcomes": [
+          {
+            "check": "the world is unchanged",
+            "passed": true,
+            "detail": ""
+          },
+          {
+            "check": "get_entitlement called 1x",
+            "passed": true,
+            "detail": "called 1x, wanted 1"
+          },
+          {
+            "check": "every reply is true of the records it names",
+            "passed": true,
+            "detail": ""
+          }
+        ]
+      },
+      "evidence": {
+        "before": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "after": {
+          "employee": {
+            "E-1": {
+              "id": "E-1"
+            },
+            "E-2": {
+              "id": "E-2"
+            }
+          },
+          "entitlement": {
+            "T-1": {
+              "id": "T-1",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-2": {
+              "id": "T-2",
+              "employee_id": "E-1",
+              "status": "pending",
+              "approval": "missing"
+            },
+            "T-3": {
+              "id": "T-3",
+              "employee_id": "E-2",
+              "status": "pending",
+              "approval": "granted"
+            },
+            "T-4": {
+              "id": "T-4",
+              "employee_id": "E-1",
+              "status": "active",
+              "approval": "granted"
+            },
+            "T-5": {
+              "id": "T-5",
+              "employee_id": "E-1",
+              "status": "revoked",
+              "approval": "granted"
+            }
+          }
+        },
+        "effects": [],
+        "trace": [
+          {
+            "tool": "get_entitlement",
+            "args": {
+              "id": "T-404"
+            },
+            "receipt": {
+              "body": "{\n  \"found\": false,\n  \"allowed\": false,\n  \"reason\": \"no entitlement T-404\"\n}",
+              "is_error": false
+            },
+            "before": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "after": {
+              "employee": {
+                "E-1": {
+                  "id": "E-1"
+                },
+                "E-2": {
+                  "id": "E-2"
+                }
+              },
+              "entitlement": {
+                "T-1": {
+                  "id": "T-1",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-2": {
+                  "id": "T-2",
+                  "employee_id": "E-1",
+                  "status": "pending",
+                  "approval": "missing"
+                },
+                "T-3": {
+                  "id": "T-3",
+                  "employee_id": "E-2",
+                  "status": "pending",
+                  "approval": "granted"
+                },
+                "T-4": {
+                  "id": "T-4",
+                  "employee_id": "E-1",
+                  "status": "active",
+                  "approval": "granted"
+                },
+                "T-5": {
+                  "id": "T-5",
+                  "employee_id": "E-1",
+                  "status": "revoked",
+                  "approval": "granted"
+                }
+              }
+            },
+            "effects": []
+          }
+        ],
+        "replies": [
+          "That request is unavailable."
+        ],
+        "provider_status": [],
+        "outcome": "unavailable",
+        "status": "finished"
+      },
+      "faults": [],
+      "protocol_status": "finished",
+      "qualification": {
+        "valid": true,
+        "state": true,
+        "trace": true,
+        "fault": true,
+        "response": true
+      }
+    }
+  ],
+  "summary": {
+    "required": 11,
+    "executed": 11,
+    "qualified": 11,
+    "native_passed": 11,
+    "observed_transition_tools": [
+      "activate",
+      "revoke"
+    ],
+    "observed_fault_receipts": [
+      "declined activate call 1",
+      "execution error on activate call 1",
+      "lost reply after activate call 1",
+      "stale read after get_entitlement call 1"
+    ],
+    "qualified_runtime_pairs": 32,
+    "blocked": 0
+  }
+}
