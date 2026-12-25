@@ -20,4 +20,6 @@ For example, an agent tries to cancel and refund an order without customer confi
 
 The recorded scripted suite detected seven regressions. [Real local-model injection trials](docs/tool-data-injection.md) expose failures as well as successes. [Native Inspect ReAct](docs/inspect-runtime.md) has both scripted and real local-model runs; full model-driven Hermes evaluation remains unverified. Experimental only, not a production safety guarantee.
 
+[Enterprise access qualification](integrations/agenttwin/README.md) is a separate, experimental scripted study using AgentTwin’s simulator. It demonstrates how release policy rejects incomplete evidence, refused unauthorized attempts and provider overruns.
+
 [Evaluation results](docs/evaluation-results.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Trial feedback](https://github.com/SyedTashfin/AgentReleaseGate/issues/new?template=trial-feedback.yml) · [License](LICENSE)

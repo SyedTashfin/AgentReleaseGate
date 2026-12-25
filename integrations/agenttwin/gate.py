@@ -206,6 +206,8 @@ async def run(mode):
     return report
 
 async def verify(report, expected_mode="reference"):
+    if expected_mode == "omitted":
+        return 2  # This frozen profile deliberately excludes a required case.
     manifest = load_manifest()
     if set(report) != {"schema", "manifest_sha256", "mode", "rows"} or report["mode"] not in MODES or report["mode"] != expected_mode:
         return 2

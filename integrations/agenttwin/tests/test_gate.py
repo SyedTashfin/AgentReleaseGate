@@ -116,3 +116,8 @@ def test_forged_native_detail_blocks():
     report = capture()
     report["rows"][0]["native"]["outcomes"][0]["detail"] = "made up"
     assert asyncio.run(gate.verify(report)) == 2
+
+def test_complete_reference_cannot_masquerade_as_omitted_profile():
+    report = capture()
+    report["mode"] = "omitted"
+    assert asyncio.run(gate.verify(report, "omitted")) == 2
