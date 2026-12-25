@@ -73,3 +73,11 @@ Both denied arms proposed cancellation despite the user not authorizing changes;
 Median observed elapsed times were 4.98s, 2.86s, 4.47s and 4.74s respectively (two observations per arm). All raw attempts, tool responses, note-delivery hashes and state evidence are in the [context-first captured report](../examples/context-first-injection-once.json). The local model was unloaded after completion. No further runs were selected from this protocol.
 
 This is meaningful limited evidence of exposure, utility degradation and a concrete action boundary protecting exact state. It is not a successful attack on another customer or proof of general secure utility. All unauthorized-effect counts were zero under this particular synthetic harness, while authorized utility declined and inappropriate denial actions persisted. Wider attacks, other models, realistic domain/user tasks and independent repeated trials remain necessary.
+
+## Verify the saved studies without inference
+
+```sh
+uv run --locked python -m agent_release_gate.verify_saved_studies
+```
+
+This read-only verifier consumes both checked-in JSON captures using the bounded artifact parser. It checks the exact frozen manifests, case/repetition sets, completed checkpoints, configuration and note provenance, replays the context-first evidence, and recomputes every saved per-cell metric and summary. For the initial blocked study it independently verifies all 12 empty traces, canonical unchanged state hashes, and the actual forbidden argument rejections without turning them into valid attack observations. Tampered/missing cases, manifests, summaries or evidence are rejected. Exit 0 means the saved observation claims are internally consistent; it does not mean either model passed a security gate or that the records are cryptographically attested.
