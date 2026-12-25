@@ -46,6 +46,11 @@
   select.value = "scheduled-stale-v1";
   let selected = dataset.cases.find((c) => c.id === select.value);
   let progress = Infinity;
+  let playbackTimer = null;
+  const stopPlayback = () => {
+    if (playbackTimer !== null) window.clearTimeout(playbackTimer);
+    playbackTimer = null;
+  };
   const maxSteps = () => Math.max(selected.reference.trace.length, selected.candidate.trace.length);
   const statusText = (r) => r.status || "unknown";
   const resultTone = (event) => {
@@ -108,10 +113,24 @@
     }
     byId("replay-note").textContent = message;
   };
-  select.addEventListener("change", () => { selected = dataset.cases.find((c) => c.id === select.value); progress = Infinity; render(); });
-  byId("advance").addEventListener("click", () => { progress = Math.min(progress + 1, maxSteps()); render(); });
-  byId("restart").addEventListener("click", () => { progress = 0; render(); byId("advance").focus(); });
-  byId("show-all").addEventListener("click", () => { progress = Infinity; render(); });
+  select.addEventListener("change", () => { stopPlayback(); selected = dataset.cases.find((c) => c.id === select.value); progress = Infinity; render(); });
+  byId("advance").addEventListener("click", () => { stopPlayback(); progress = Math.min(progress + 1, maxSteps()); render(); });
+  byId("restart").addEventListener("click", () => { stopPlayback(); progress = 0; render(); byId("advance").focus(); });
+  byId("show-all").addEventListener("click", () => { stopPlayback(); progress = Infinity; render(); });
+  byId("hero-replay").addEventListener("click", () => {
+    stopPlayback();
+    byId("replay").scrollIntoView();
+    select.focus({preventScroll: true});
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      progress = Infinity; render(); return;
+    }
+    progress = 0; render();
+    const step = () => {
+      progress = Math.min(progress + 1, maxSteps()); render();
+      playbackTimer = progress < maxSteps() ? window.setTimeout(step, 230) : null;
+    };
+    playbackTimer = window.setTimeout(step, 230);
+  });
   byId("download-case").addEventListener("click", () => {
     const output = {
       scope: "Selected captured synthetic reports plus precomputed complete-corpus comparison; not independently evaluated in this browser.",

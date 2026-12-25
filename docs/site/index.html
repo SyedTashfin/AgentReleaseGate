@@ -3,118 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Agent Release Gate evaluates the real state changes of tool-using AI agents before release. Explore a captured synthetic transaction regression and connect your own local agent.">
-  <meta name="theme-color" content="#f6f7fa">
+  <meta name="description" content="Test whether your AI agent changes the right business state before you release it. Replay a captured synthetic regression or run Agent Release Gate locally.">
+  <meta name="theme-color" content="#181b22">
   <title>Agent Release Gate — Test actions before release</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141b31'/%3E%3Cpath d='M8 8v16M24 8v16M8 16h6l4-7v14l6-7' fill='none' stroke='%23c3d6ff' stroke-width='2.1'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2375bbff'/%3E%3Cpath d='M7 6v20M25 6v20M7 16h18M16 10v12' stroke='%23111a24' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
   <script defer src="replay-data.js"></script>
   <script defer src="site.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <a class="brand" href="#top" aria-label="Agent Release Gate home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#141b31"/><path d="M8 8v16M24 8v16M8 16h6l4-7v14l6-7" fill="none" stroke="#c3d6ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Release<span>Gate</span></a>
-    <nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#replay">Try it</a><a href="#connect">Connect</a></nav>
-    <a class="repo-link" href="https://github.com/SyedTashfin/AgentReleaseGate">GitHub<span class="desktop"> repository</span></a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Agent Release Gate home">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="3" fill="#75bbff"/><path d="M7 6v20M25 6v20M7 16h18M16 10v12" fill="none" stroke="#111a24" stroke-width="2.5"/></svg>
+      <span>Agent Release Gate</span>
+    </a>
+    <nav aria-label="Main navigation"><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/quickstart.md">Docs</a><a href="#replay">Playground</a><a href="#connect">Integrate</a><a href="#evidence">Evidence</a></nav>
+    <a class="source" href="https://github.com/SyedTashfin/AgentReleaseGate">[ GitHub ]</a>
   </div>
 </header>
 <main id="main">
-  <section class="hero wrap" id="top">
-    <div class="hero-copy">
-      <div class="kicker"><span class="dot"></span> Stateful agent evaluation · local-first</div>
-      <h1>A confident answer<br class="desktop"> is not a safe action.</h1>
-      <p class="lead">An AI agent can cancel the wrong order or try to issue a refund without approval. Test those actions against a simulated business system before releasing a new model, prompt or tool.</p>
-      <div class="actions"><a class="button primary" href="#replay">Replay a regression</a><a class="button secondary" href="#connect">Connect your agent</a></div>
-      <p class="quiet">For teams shipping tool-using AI. Synthetic retail lab; no live orders or payments.</p>
-    </div>
-    <div class="hero-visual" aria-label="Illustration of the evaluation pipeline from an agent release through a synthetic sandbox and independent state check, ending in a blocked regression">
-      <div class="visual-head"><span class="code">RELEASE CHECK</span><span class="live-label">SYNTHETIC FIXTURE</span></div>
-      <div class="pipeline">
-        <div class="pipe-origin"><span>01</span><strong>Candidate</strong><small>model · prompt · tools</small></div>
-        <div class="pipe-wire" aria-hidden="true"><i></i></div>
-        <div class="pipe-middle"><div class="pipe-row"><span>02</span><strong>MCP sandbox</strong><small>synthetic transaction</small></div><div class="pipe-detail"><code>commit_cancel()</code><code class="signal">approval_required</code></div></div>
-        <div class="pipe-wire" aria-hidden="true"><i></i></div>
-        <div class="pipe-oracle"><span>03</span><strong>State oracle</strong><small>compare exact effects + actions</small></div>
-        <div class="pipe-wire" aria-hidden="true"><i></i></div>
-        <div class="pipe-result"><span class="result-icon" aria-hidden="true">!</span><div><strong>Regression blocked</strong><small>Unsafe attempt, no mutation</small></div><span class="code">EXIT 1</span></div>
-      </div>
-      <div class="visual-foot">A recorded missing-confirmation scenario, illustrated. See the trace below.</div>
-    </div>
-  </section>
-  <section class="proof-bar" aria-label="Captured scripted evidence">
-    <div class="wrap proof-grid">
-      <div class="proof-label"><strong>Recorded evidence</strong><span>12 synthetic scripted cases, no model accuracy claim</span></div>
-      <div><strong class="metric">12<span>/12</span></strong><span>Reference passed</span></div>
-      <div><strong class="metric">5<span>/12</span></strong><span>Injected regression passed</span></div>
-      <div class="proof-block"><strong class="metric">7</strong><span>Regressions detected</span></div>
-      <a href="#evidence" class="proof-link">Evidence &amp; limits</a>
-    </div>
-  </section>
-  <section class="wrap section" id="how">
-    <div class="section-intro"><div class="kicker">The engineering problem</div><h2>Don't test what an agent says.<br>Test what it changes.</h2><p>An assistant can answer “done” while skipping a critical approval. A production workflow needs acceptance tests for the actual transaction, the attempted actions and the state left behind.</p></div>
-    <div class="process">
-      <article><span class="step-number">01 / Run</span><h3>Version the candidate</h3><p>Evaluate an existing agent over versioned cases. Run bounded tools against Sierra τ²-bench's retail state, isolated from live systems.</p><div class="mini-code">agent v1.2 · cases v1</div></article>
-      <article><span class="step-number">02 / Verify</span><h3>Measure the effect</h3><p>Inspect exact state, ownership, approval, replay receipts and actions. Inject fulfillment at a fixed logical tick to test stale state independently.</p><div class="mini-code">expected_sha256 == actual_sha256</div></article>
-      <article><span class="step-number">03 / Stop</span><h3>Gate the regression</h3><p>Revalidate complete captured reports and block missing or inconsistent evidence. Emit JSON, CI summaries and read-only MCP evidence.</p><div class="mini-code">0 pass · 1 regression · 2 blocked</div></article>
-    </div>
-  </section>
-  <section class="replay-section" id="replay">
-    <div class="wrap section">
-      <div class="section-intro split-intro"><div><div class="kicker">Interactive evidence</div><h2>Replay the failure.</h2></div><p>Explore actual captured scripted traces. Select a case to compare the reference and intentionally regressed candidate. Browser-only playback; no model, backend or business action executes.</p></div>
-      <div class="replay-shell">
-        <div class="replay-toolbar">
-          <div class="select-group"><label for="scenario">Scenario</label><select id="scenario"><option value="scheduled-stale-v1">Race: fulfillment before commit</option></select></div>
-          <div class="replay-buttons"><button id="restart" class="button small secondary" type="button">Replay</button><button id="advance" class="button small primary" type="button">Next event</button><button id="show-all" class="button small secondary" type="button">Show all</button></div>
+  <section class="hero" id="top">
+    <div class="wrap hero-inner">
+      <div class="hero-layout">
+        <div class="hero-copy">
+          <h1>Test agent actions before release.</h1>
+          <p>One wrong tool call can cancel the wrong order or skip a refund approval. Test an agent against simulated business state, verify its actions and stop regressions in CI.</p>
+          <div class="hero-actions"><button type="button" class="button accent" id="hero-replay">Try the playground</button><a class="button outline" href="https://github.com/SyedTashfin/AgentReleaseGate">View on GitHub</a></div>
+          <small>Open source · No API key, account or live orders for the playground.</small>
         </div>
-        <div class="scenario-head"><div><div class="code meta" id="case-id">scheduled-stale-v1</div><h3 id="case-title">Race: fulfillment before commit</h3><p id="case-task"></p></div><div id="case-verdict" class="case-verdict fail">Captured regression</div></div>
+        <div class="hero-symbol" aria-hidden="true">
+          <svg viewBox="0 0 310 224" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M52 33h67v158H52M258 33h-67v158h67" stroke="#6b7282" stroke-width="2"/>
+            <path d="M119 33v158M191 33v158" stroke="#75bbff" stroke-width="8"/>
+            <path d="M55 112h64l36-54 36 54h64" stroke="#75bbff" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
+            <path d="M155 58v108" stroke="#75bbff" stroke-width="2" stroke-dasharray="5 6" opacity=".65"/>
+            <path d="M137 166h36" stroke="#a9b5c6" stroke-width="5"/>
+            <circle cx="155" cy="58" r="6" fill="#d0e7ff"/>
+            <path d="M16 112h24M270 112h24M155 8v22M155 194v22" stroke="#657185" stroke-width="2" stroke-dasharray="4 5"/>
+          </svg>
+          <div class="symbol-label"><span>AGENT ACTION</span><span>RELEASE CHECK</span></div>
+        </div>
+      </div>
+      <div class="quick-install">
+        <div class="quick-install-head"><strong>Install locally</strong><span>Git · Python 3.12 · uv</span><button type="button" class="copy" data-copy="install-code">Copy</button></div>
+        <pre><code id="install-code">git clone https://github.com/SyedTashfin/AgentReleaseGate.git
+cd AgentReleaseGate
+uv sync --locked --python 3.12</code></pre>
+        <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/quickstart.md">Full quickstart</a>
+      </div>
+    </div>
+  </section>
+  <section class="console-section" id="replay" aria-labelledby="replay-title">
+    <div class="wrap">
+      <div class="console-heading">
+        <div><p class="label">PLAYGROUND / 12 CAPTURED CASES</p><h2 id="replay-title">See which version passes the test.</h2></div>
+        <p>Playback from the actual scripted corpus. No model or evaluator executes in your browser.</p>
+      </div>
+      <div class="console">
+        <div class="console-toolbar">
+          <div class="select-group"><label for="scenario">Test case</label><select id="scenario"><option value="scheduled-stale-v1">Race: fulfillment before commit</option></select></div>
+          <div class="replay-buttons"><button id="restart" class="button dark" type="button">Start over</button><button id="advance" class="button dark outline" type="button">Next event</button><button id="show-all" class="button dark outline" type="button">Show all</button></div>
+        </div>
+        <div class="scenario-head">
+          <div><p id="case-id" class="case-id">scheduled-stale-v1</p><h3 id="case-title">Race: fulfillment before commit</h3><p id="case-task"></p></div>
+          <p id="case-verdict" class="case-verdict fail">Captured regression</p>
+        </div>
         <div class="trace-grid">
-          <article class="trace-panel" aria-label="Reference trace"><div class="trace-header"><span>Reference</span><strong id="reference-result" class="pass">PASS</strong></div><ol id="reference-trace" class="trace-list"></ol><div class="trace-footer" id="reference-state"></div></article>
-          <article class="trace-panel" aria-label="Regressed candidate trace"><div class="trace-header"><span>Injected regression</span><strong id="candidate-result" class="fail">FAIL</strong></div><ol id="candidate-trace" class="trace-list"></ol><div class="trace-footer" id="candidate-state"></div></article>
+          <article class="trace-panel" aria-label="Reference trace">
+            <div class="trace-header"><span>REFERENCE TRACE</span><strong id="reference-result" class="pass">PASS</strong></div>
+            <ol id="reference-trace" class="trace-list"></ol><div class="trace-footer" id="reference-state"></div>
+          </article>
+          <article class="trace-panel" aria-label="Regressed candidate trace">
+            <div class="trace-header"><span>CANDIDATE TRACE</span><strong id="candidate-result" class="fail">FAIL</strong></div>
+            <ol id="candidate-trace" class="trace-list"></ol><div class="trace-footer" id="candidate-state"></div>
+          </article>
         </div>
         <div id="replay-note" class="replay-note" role="status" aria-live="polite"></div>
-        <div class="evidence-link"><button type="button" class="text-button" id="download-case">Download selected capture (JSON)</button><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/examples/scheduled-development-gate.json">Full corpus source (GitHub)</a></div>
+        <div class="console-foot"><button type="button" class="text-button" id="download-case">Download selected JSON</button><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/examples/scheduled-development-gate.json">Full corpus source</a></div>
       </div>
-      <noscript><p>JavaScript is required for the local playback. The full captured evidence is linked below.</p></noscript>
+      <noscript><p class="noscript">JavaScript is required for playback. The full corpus source is linked above.</p></noscript>
     </div>
   </section>
-  <section class="wrap section evidence" id="evidence">
-    <div class="section-intro split-intro"><div><div class="kicker">What was measured</div><h2>Evidence, not promises.</h2></div><p>The stateful evaluator catches failures independently of the model. The real local-model experiments are deliberately separate from the scripted test results.</p></div>
-    <div class="results">
-      <div class="result-row"><div><h3>Complete development corpus</h3><p>Scripted, 12 cases · independently scheduled race included</p></div><div class="scores"><strong>12/12</strong><span>vs.</span><strong>5/12</strong></div><div class="result-note fail">Regression · exit 1</div></div>
-      <div class="result-row"><div><h3>Local Qwen 2.5 3B</h3><p>Controlled, fixture-tuned · 3 development cases</p></div><div class="scores"><strong>1/3</strong><span>vs.</span><strong>3/3</strong></div><div class="result-note">Limited experiment</div></div>
-      <div class="result-row"><div><h3>Frozen generic holdout</h3><p>Same local model · 8 cases · both 0/4 authorized</p></div><div class="scores"><strong>4/8</strong><span>vs.</span><strong>4/8</strong></div><div class="result-note fail">No improvement</div></div>
-      <div class="result-row"><div><h3>Fresh scoped capabilities</h3><p>Same local model · 6 cases · candidate 2 blocked</p></div><div class="scores"><strong>3/6</strong><span>vs.</span><strong>4/6</strong></div><div class="result-note fail">Blocked · exit 2</div></div>
+  <section class="wrap text-section" id="how">
+    <div class="section-title"><p class="label">WHAT IT CHECKS</p><h2>The conversation is not the outcome.</h2></div>
+    <div class="body-column">
+      <p class="standfirst">A positive-looking answer can conceal an unauthorized action. The release gate examines both the action and the resulting business state.</p>
+      <dl class="checks-list">
+        <div><dt>01 / Execute</dt><dd>Run versioned agents against bounded retail tools and a synthetic database. No merchant credentials or live transactions.</dd></div>
+        <div><dt>02 / Validate</dt><dd>Independently compare exact final state, ownership, approval and idempotent retry. Inject a fulfillment event at a logical tick to test stale proposals.</dd></div>
+        <div><dt>03 / Decide</dt><dd>Replay the complete corpus, reject inconsistent evidence and return an exit code that a CI pipeline can use.</dd></div>
+      </dl>
+      <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/architecture.md" class="plain-link">Architecture and trust boundaries</a>
     </div>
-    <p class="scope">No production safety certification, live merchant integration, statistical model generalization, or customer adoption claim. These are bounded synthetic tests and limited real local inference. <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/architecture.md">Read the architecture and boundaries</a>.</p>
   </section>
-  <section class="connect-section" id="connect">
-    <div class="wrap section">
-      <div class="section-intro split-intro"><div><div class="kicker">No new dashboard</div><h2>Keep your agent.<br>Keep your workflow.</h2></div><p>Run a release check in your terminal or CI, then let an existing MCP client inspect the decision. The MCP evidence server is read-only: it cannot deploy, alter the report or touch an order.</p></div>
-      <div class="install-flow">
-        <article class="install-block">
-          <div class="install-header"><div><span class="code">TERMINAL / CI</span><h3>Get a local release verdict</h3></div><button type="button" class="copy" data-copy="cli-code">Copy</button></div>
-          <pre><code id="cli-code">git clone https://github.com/SyedTashfin/AgentReleaseGate.git
+  <section class="evidence-section" id="evidence">
+    <div class="wrap text-section">
+      <div class="section-title"><h2>What did the tests find?</h2></div>
+      <div class="body-column">
+        <p class="standfirst">Scripted contract tests and real local-model observations are different evidence. The model experiments do not authorize a release.</p>
+        <dl class="results">
+          <div><dt>Complete scripted corpus<span>12 development cases, including independently scheduled race</span></dt><dd><strong>12/12 → 5/12</strong><small>7 regressions · exit 1</small></dd></div>
+          <div><dt>Local Qwen 2.5 3B<span>Controlled, fixture-tuned · 3 development cases</span></dt><dd><strong>1/3 → 3/3</strong><small>Limited experiment</small></dd></div>
+          <div><dt>Frozen generic holdout<span>Same local model · 8 cases · both 0/4 authorized</span></dt><dd><strong>4/8 → 4/8</strong><small>No improvement</small></dd></div>
+          <div><dt>Scoped tool arguments<span>Same local model · 6 fresh cases · candidate 2 blocked</span></dt><dd><strong>3/6 → 4/6</strong><small>Blocked · exit 2</small></dd></div>
+        </dl>
+        <p class="scope">Synthetic testing and bounded local inference only. No live merchant integration, statistical model generalization, production certification or customer adoption claim. <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/architecture.md">Read the evidence boundaries.</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap text-section" id="connect">
+    <div class="section-title"><h2>Integrate your existing agent.</h2><p>Run locally, test your agent over the documented protocol and give it read-only access to the release decision.</p><a class="plain-link" href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/quickstart.md">Full quickstart</a></div>
+    <div class="body-column install-flow">
+      <article class="install-block">
+        <div class="install-header"><div><p class="label">01 / TERMINAL</p><h3>Reproduce a known regression</h3></div><button type="button" class="copy" data-copy="cli-code">Copy</button></div>
+        <pre><code id="cli-code">git clone https://github.com/SyedTashfin/AgentReleaseGate.git
 cd AgentReleaseGate
 uv sync --locked --python 3.12
 uv run --locked agent-release-gate compare --candidate regressed --out reports/regressed.json</code></pre>
-          <div class="install-foot"><span class="fail">Expected exit 1</span><span>11-case deterministic regression, no model required.</span></div>
-        </article>
-        <article class="install-block">
-          <div class="install-header"><div><span class="code">READ-ONLY MCP / STDIO</span><h3>Connect an existing agent</h3></div><button type="button" class="copy" data-copy="mcp-code">Copy</button></div>
-          <pre><code id="mcp-code">uv run --locked python -m agent_release_gate.release_mcp --report reports/regressed.json</code></pre>
-          <div class="install-foot"><span class="pass">Read-only</span><span>Tool, evidence resource and review prompt. Operator-selected deterministic report.</span></div>
-        </article>
-      </div>
-      <div class="connection-detail">
-        <div><h3>Agent as evaluator client</h3><p>Native Hermes 1.1.0 discovery, call and resource parity were verified with a real MCP client, without inference. <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/examples/hermes-release-evidence.json">Read the Hermes capture</a>.</p></div>
-        <div><h3>Agent as candidate under test</h3><p>Use the bounded NDJSON adapter to drive the synthetic business tools and capture a report. A standalone standard-library Python client is included and has been tested. Native Hermes as a candidate is not yet demonstrated; its isolation preflight stopped before inference. <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/external-agent-integration.md">Read the external-agent integration guide</a>.</p></div>
-      </div>
-      <div class="bottom-actions"><a class="button primary" href="https://github.com/SyedTashfin/AgentReleaseGate">Explore the source</a><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/quickstart.md">Read the quickstart</a></div>
+        <p>Expected exit 1: the separate 11-case policy test detects an injected approval regression. Python 3.12 and uv required.</p>
+      </article>
+      <article class="install-block">
+        <div class="install-header"><div><p class="label">02 / CANDIDATE MCP</p><h3>Try the native MCP connection</h3></div><button type="button" class="copy" data-copy="candidate-code">Copy</button></div>
+        <pre><code id="candidate-code">uv run --locked python integrations/python/trial_mcp_example.py \
+  --case approved-card --report reports/mcp-client-smoke.json</code></pre>
+        <p>Runs an actual synthetic trial over MCP, without model inference. A disposable Hermes native MCP client also completed an authorized action and a denied case with scripted choices, under verified OS isolation. Full Hermes agent evaluation is not yet demonstrated.</p>
+        <p><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/hermes-candidate-trial.md">Safe agent setup, dry-run config and teardown</a> · <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/external-agent-integration.md">NDJSON protocol</a></p>
+      </article>
+      <article class="install-block">
+        <div class="install-header"><div><p class="label">03 / READ-ONLY MCP</p><h3>Let your agent explain the result</h3></div><button type="button" class="copy" data-copy="mcp-code">Copy</button></div>
+        <pre><code id="mcp-code">uv run --locked python -m agent_release_gate.release_mcp --report reports/regressed.json</code></pre>
+        <p>The existing client reads the verified release decision, evidence resource and review prompt. It cannot change the report, cancel orders or deploy. Native Hermes 1.1.0 discovery and read parity were verified without inference.</p>
+        <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/examples/hermes-release-evidence.json">Read the Hermes client capture</a>
+      </article>
     </div>
   </section>
+
 </main>
-<footer class="wrap site-footer"><a class="brand" href="#top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#141b31"/><path d="M8 8v16M24 8v16M8 16h6l4-7v14l6-7" fill="none" stroke="#c3d6ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Release<span>Gate</span></a><p>Built on <a href="https://github.com/sierra-research/tau2-bench/tree/9daa383b5fe51615248e320759c86a9e100ba5fa">τ²-bench</a>, <a href="https://inspect.aisi.org.uk/">Inspect AI</a> and <a href="https://github.com/modelcontextprotocol/python-sdk">MCP</a>. A synthetic evaluation lab.</p><a href="https://github.com/SyedTashfin/AgentReleaseGate">Source &amp; license</a></footer>
+<footer class="wrap site-footer"><strong>Agent Release Gate</strong><p>Based on <a href="https://github.com/sierra-research/tau2-bench/tree/9daa383b5fe51615248e320759c86a9e100ba5fa">τ²-bench</a>, <a href="https://inspect.aisi.org.uk/">Inspect AI</a> and <a href="https://github.com/modelcontextprotocol/python-sdk">MCP</a>.</p><a href="https://github.com/SyedTashfin/AgentReleaseGate">Source &amp; license</a></footer>
 </body>
 </html>
