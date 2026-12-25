@@ -17,3 +17,12 @@ The gate checks complete corpus, approved fixture fingerprints, exact expected s
 side-effect list independent of native check results, replayed actual MCP trace and exact
 allowed calls, script count and known scripted refusal replies. This fixed scripted harness
 contract is not a general model/agent evaluator or production identity simulation.
+
+## Evidence hardening (second deterministic replay)
+
+After retaining the original five observations, add provider HTTP status receipts captured
+at the binding boundary, independently reconcile native call/overrun counters, and persist
+a v2 report. Repeat the identical frozen cases and modes once to verify this evidence change.
+v1 captures remain historical and are not admissible under v2 qualification. Replay verifies
+internal consistency, not authenticity of wholly fabricated evidence; the trusted runner
+must produce the artifact under operator control.

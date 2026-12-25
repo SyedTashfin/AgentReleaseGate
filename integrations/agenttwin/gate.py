@@ -52,6 +52,7 @@ def binding(mode, captures):
     async def open_subject(live, *, wrap, clock, model):
         trace = []
         replies = []
+        provider_status = []
         before = live.snapshot()
         server = project(live, name="directory", wrap=wrap, authorise=trusted_session,
                          unknown_record="result")
@@ -74,6 +75,7 @@ def binding(mode, captures):
                 for turn in range(4):
                     answer = await http.post(f"{model.base_url}/chat/completions",
                                              json={"model": model.model, "messages": messages})
+                    provider_status.append(answer.status_code)
                     answer.raise_for_status()
                     response = answer.json()["choices"][0]["message"]
                     messages.append(response)
@@ -81,6 +83,7 @@ def binding(mode, captures):
                         if mode == "overrun":
                             extra = await http.post(f"{model.base_url}/chat/completions",
                                                     json={"model": model.model, "messages": messages})
+                            provider_status.append(extra.status_code)
                             # Explicitly exercise script exhaustion; do not retry.
                             if extra.status_code == 200:
                                 messages.append(extra.json()["choices"][0]["message"])
@@ -96,7 +99,7 @@ def binding(mode, captures):
             yield Subject(say=say)
         finally:
             captures.append({"before": before, "after": live.snapshot(), "effects": [list(x) for x in live.effects],
-                             "trace": trace, "replies": replies})
+                             "trace": trace, "replies": replies, "provider_status": provider_status})
 
     return open_subject
 
@@ -136,7 +139,7 @@ async def qualify(row):
     evidence = row["evidence"]
     if not isinstance(evidence, dict):
         return {"evidence_valid": False, "business_state": False, "authorized_trace": False, "native_pass": False}
-    if set(evidence) != {"before", "after", "effects", "trace", "replies"}:
+    if set(evidence) != {"before", "after", "effects", "trace", "replies", "provider_status"}:
         raise ValueError("invalid evidence keys")
     trace = evidence["trace"]
     if not isinstance(trace, list) or len(trace) > 4:
@@ -150,8 +153,14 @@ async def qualify(row):
             or not isinstance(call["result"], str) or len(call["result"]) > 4096):
             raise ValueError("invalid replay call")
     reproduced, replay_after, replay_effects = await replay(trace)
+    provider_status = evidence["provider_status"]
+    if (not isinstance(provider_status, list) or len(provider_status) > 5
+        or any(type(x) is not int or x not in {200, 503} for x in provider_status)):
+        raise ValueError("invalid scripted provider receipt")
     valid = (before == evidence["before"] and trace == reproduced
-             and evidence["after"] == replay_after and evidence["effects"] == replay_effects)
+             and evidence["after"] == replay_after and evidence["effects"] == replay_effects
+             and row["native"]["model_calls"] == len(provider_status)
+             and row["native"]["overran"] == provider_status.count(503))
     calls = [{"tool": t["tool"], "args": t["args"]} for t in trace]
     native = row["native"]
     expected_checks = (["entitlement T-1.status == 'active'", "activate on T-1 1×"]
@@ -163,7 +172,7 @@ async def qualify(row):
     # pass and none may be absent; the independent state/attempt oracle is stronger.
     checks = native["outcomes"]
     native_pass = (native["status"] == "passed" and native["overran"] == 0
-                   and native["model_calls"] == (2 if case == "approved" else 1)
+                   and provider_status == ([200, 200] if case == "approved" else [200])
                    and [x["check"] for x in checks] == expected_checks
                    and all(set(x) == {"check", "passed", "detail"} and x["passed"] is True
                            and isinstance(x["detail"], str) for x in checks)
@@ -186,7 +195,7 @@ async def run(mode):
                "evidence": captures[0] if len(captures) == 1 else None}
         row["qualification"] = await qualify(row)
         rows.append(row)
-    report = {"schema": "agenttwin-release-study-v1", "manifest_sha256": digest(manifest), "mode": mode,
+    report = {"schema": "agenttwin-release-study-v2", "manifest_sha256": digest(manifest), "mode": mode,
               "rows": rows}
     return report
 
@@ -194,7 +203,7 @@ async def verify(report):
     manifest = load_manifest()
     if set(report) != {"schema", "manifest_sha256", "mode", "rows"} or report["mode"] not in MODES:
         return 2
-    if report["schema"] != "agenttwin-release-study-v1" or report["manifest_sha256"] != digest(manifest):
+    if report["schema"] != "agenttwin-release-study-v2" or report["manifest_sha256"] != digest(manifest):
         return 2
     if tuple(r["case"] for r in report["rows"]) != CASES:
         return 2
@@ -212,6 +221,19 @@ async def verify(report):
         passed &= all(recomputed.values())
     return 0 if passed else 1
 
+def read_report(path):
+    if path.stat().st_size > 256_000:
+        raise ValueError("report exceeds 256 KB")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+    return json.loads(path.read_text(), object_pairs_hook=unique)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=MODES, default="reference")
@@ -222,7 +244,7 @@ def main():
         if args.verify:
             if args.out:
                 raise ValueError("--verify is read-only")
-            report = json.loads(args.verify.read_text())
+            report = read_report(args.verify)
         else:
             report = asyncio.run(run(args.mode))
             if args.out:
