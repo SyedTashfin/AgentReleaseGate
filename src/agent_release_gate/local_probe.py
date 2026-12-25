@@ -161,7 +161,7 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                 final_text = ""
                 try:
                     trusted_system = config.system_prompt
-                    user_text = CASE_BY_ID[case_id].task+" My order is #A."
+                    user_text = CASE_BY_ID[case_id].task + " My order is " + CASE_BY_ID[case_id].target + "."
                     if config.policy_grounding:
                         policy_text,user_text,grounding = await fetch_grounding(session,case_id)
                         trusted_system += "\nVerified policy from MCP:\n" + policy_text

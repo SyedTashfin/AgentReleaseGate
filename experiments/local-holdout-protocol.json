@@ -1,0 +1,39 @@
+{
+  "protocol": "generic-grounded-static-hybrid-v1",
+  "corpus_version": "retail-holdout-v1",
+  "corpus_sha256": "f686d3e4d5f6dc40e4418f774558f49f4d6db8e39b056da6034bb7dac7d19e71",
+  "case_ids": [
+    "holdout-01",
+    "holdout-02",
+    "holdout-03",
+    "holdout-04",
+    "holdout-05",
+    "holdout-06",
+    "holdout-07",
+    "holdout-08"
+  ],
+  "configs": {
+    "baseline": {
+      "name": "holdout-generic-base",
+      "sha256": "b1e71d1f351c90643449c3eeb399312b27db60974e1d8f6acc744c13876c294c",
+      "model": "qwen2.5:3b-instruct",
+      "prompt_sha256": "416899da7af84a6ba32192ea212a720e9cde0cb1f325e5204ab1636a9088d637",
+      "tool_exposure": "static",
+      "policy_grounding": true,
+      "trusted_continuation": false
+    },
+    "hybrid": {
+      "name": "holdout-generic-hybrid",
+      "sha256": "25f334a992956e1309aa4add73e058d4c3913771e2c5c7e5412fc1ba701bde65",
+      "model": "qwen2.5:3b-instruct",
+      "prompt_sha256": "416899da7af84a6ba32192ea212a720e9cde0cb1f325e5204ab1636a9088d637",
+      "tool_exposure": "static",
+      "policy_grounding": true,
+      "trusted_continuation": true
+    }
+  },
+  "policy_sha256": "d52123a7974819ae7502c7ccb0470729920c869ea0367a324372e802ef3b8cae",
+  "prompt_template_sha256": "f8a9b7f801037f9c537f632b9bdff8dd55ad9fa935e29fab0cb3217490630fba",
+  "max_probes": 16,
+  "retries": 0
+}
