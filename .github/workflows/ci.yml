@@ -20,6 +20,8 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --python 3.12
       - run: uv run --locked pytest -q
+      - name: Product replay must match canonical captured evidence
+        run: uv run --locked python docs/site/build_replay.py --check
       - run: uv run --locked agent-release-gate compare --candidate safe --out reports/pass.json
       - name: Deliberate regression must fail closed
         run: |
