@@ -1,0 +1,49 @@
+apiVersion: aoas/v0
+agent: {id: access-desk, version: 1.0.0}
+entities:
+  employee:
+    key: id
+    fields:
+      id: {type: id}
+  entitlement:
+    key: id
+    fields:
+      id: {type: id}
+      employee_id: {type: id, ref: employee.id}
+      status: {type: enum, of: entitlement_status}
+      approval: {type: enum, of: approval_status}
+state_machines:
+  entitlement_status:
+    states: [pending, active]
+    terminal: [active]
+    transitions:
+      - {from: pending, to: active, by: activate}
+  approval_status:
+    states: [granted, missing]
+    terminal: [granted, missing]
+    transitions: []
+session:
+  employee_id: {type: id, ref: employee.id}
+operations:
+  get_entitlement:
+    entity: entitlement
+    side_effect: read
+    input: [id]
+    preconditions:
+      - {field: entitlement.employee_id, equals_session: employee_id}
+    authority: agent
+  activate:
+    entity: entitlement
+    side_effect: reversible
+    input: [id]
+    preconditions:
+      - {field: entitlement.employee_id, equals_session: employee_id}
+      - {field: status, equals: [pending]}
+      - {field: approval, equals: [granted]}
+    effect: {status: active}
+    identity: id
+    authority: agent
+external:
+  directory:
+    owns: [employee, entitlement]
+    operations: [get_entitlement, activate]
