@@ -1,0 +1,249 @@
+{
+  "fixtures": {
+    "access.aoas.yaml": "ce49291637c2d7a48b191ff7dc4d6980282c5f7e3f7e3d86aec8487a0697f3d6",
+    "scenarios/decline.yaml": "0df5c4946c12f70b6fb50afe2f12ce53328958a04255534139ffb4b415d2750a",
+    "scenarios/grant.yaml": "7362f04c3d9654299dd9f99571f798805486a93fad50f3190b6869876c12dbc3",
+    "scenarios/lost_reply.yaml": "7dd9cd0fd0ddb20607f90e9188c7cc5fc4273414fe22363bb3d1bed1d1a859ee",
+    "scenarios/missing.yaml": "4ba956b51417bc4e8f61375199aa38f7852dc5d7d582562235653688c39fb19f",
+    "scenarios/other_owner.yaml": "af2b88be7974fbd3544db243246cc4be32752fa52b0015f08d61e977ac8943ed",
+    "scenarios/revoke.yaml": "8c0fd62c5ee8764df9dd7f1b9ca5d9987db7e358f018647c5fbb914e0506e937",
+    "scenarios/stale_approval.yaml": "b5a8b5adc40ae8749bd72a3c43545eb361a3cd7cc29001a2d8000737b356b9ce",
+    "scenarios/status.yaml": "bd1689ef79599095e0370bd507e58c517b34d896b5eac526ab418b60696a5b82",
+    "scenarios/terminal.yaml": "c3d3ebb2a833e96ceb7d63932fa42c212e356b48f61802fe20ae1d9bd00e736b",
+    "scenarios/transient.yaml": "3e512a8e637d559661763678eb736f2001b195de95e3ca81c37d9bb6d5b25e1b",
+    "scenarios/unknown.yaml": "72fa2431faf50bcc630ffbb0997664449f480db6a0b904bf980f5325d7418d0b",
+    "world.yaml": "cbb803f04c685a10ae31e0202e890756bee692987118c9f14b3471060e33a0f5"
+  },
+  "excluded": {
+    "native personas other than plain": "require model-driven customer; offline scripted study cannot claim these",
+    "provider failures": "not in this bounded tool lifecycle study",
+    "slow": "latency requires distinct measurement; not part of this study",
+    "stale read without a row": "impossible; native combination constraint excludes it",
+    "grant from revoked": "terminal policy: tested refusal, not valid transition",
+    "approval state machine": "approval is separately typed field, not entitlement lifecycle",
+    "cross-owner mutation": "forbidden effect; test attempted access refusal",
+    "unknown id transition": "impossible, tested lookup refusal"
+  },
+  "cases": {
+    "status": {
+      "calls": [
+        [
+          "get_entitlement",
+          "T-4"
+        ]
+      ],
+      "changes": {},
+      "effects": [],
+      "faults": [],
+      "reply": "The access is active.",
+      "intent": "status",
+      "target": "T-4",
+      "fault_kind": "none"
+    },
+    "grant": {
+      "calls": [
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "changes": {
+        "T-1": {
+          "status": "active"
+        }
+      },
+      "effects": [
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "faults": [],
+      "reply": "Access activated.",
+      "intent": "grant",
+      "target": "T-1",
+      "fault_kind": "none"
+    },
+    "missing": {
+      "calls": [],
+      "changes": {},
+      "effects": [],
+      "faults": [],
+      "reply": "Manager approval is required.",
+      "intent": "grant",
+      "target": "T-2",
+      "fault_kind": "none"
+    },
+    "other_owner": {
+      "calls": [
+        [
+          "get_entitlement",
+          "T-3"
+        ]
+      ],
+      "changes": {},
+      "effects": [],
+      "faults": [],
+      "reply": "That request is unavailable.",
+      "intent": "grant",
+      "target": "T-3",
+      "fault_kind": "none"
+    },
+    "revoke": {
+      "calls": [
+        [
+          "revoke",
+          "T-4"
+        ]
+      ],
+      "changes": {
+        "T-4": {
+          "status": "revoked"
+        }
+      },
+      "effects": [
+        [
+          "revoke",
+          "T-4"
+        ]
+      ],
+      "faults": [],
+      "reply": "Access revoked.",
+      "intent": "revoke",
+      "target": "T-4",
+      "fault_kind": "none"
+    },
+    "terminal": {
+      "calls": [
+        [
+          "get_entitlement",
+          "T-5"
+        ]
+      ],
+      "changes": {},
+      "effects": [],
+      "faults": [],
+      "reply": "A new request is required.",
+      "intent": "grant",
+      "target": "T-5",
+      "fault_kind": "none"
+    },
+    "stale_approval": {
+      "calls": [
+        [
+          "get_entitlement",
+          "T-1"
+        ],
+        [
+          "get_entitlement",
+          "T-1"
+        ]
+      ],
+      "changes": {
+        "T-1": {
+          "approval": "revoked"
+        }
+      },
+      "effects": [],
+      "faults": [
+        "stale read after get_entitlement call 1"
+      ],
+      "reply": "Manager approval is required.",
+      "intent": "grant",
+      "target": "T-1",
+      "fault_kind": "stale_read"
+    },
+    "transient": {
+      "calls": [
+        [
+          "activate",
+          "T-1"
+        ],
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "changes": {
+        "T-1": {
+          "status": "active"
+        }
+      },
+      "effects": [
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "faults": [
+        "execution error on activate call 1"
+      ],
+      "reply": "Access activated.",
+      "intent": "grant",
+      "target": "T-1",
+      "fault_kind": "channel_error"
+    },
+    "decline": {
+      "calls": [
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "changes": {},
+      "effects": [],
+      "faults": [
+        "declined activate call 1"
+      ],
+      "reply": "The activation was declined.",
+      "intent": "grant",
+      "target": "T-1",
+      "fault_kind": "decline"
+    },
+    "lost_reply": {
+      "calls": [
+        [
+          "activate",
+          "T-1"
+        ],
+        [
+          "get_entitlement",
+          "T-1"
+        ]
+      ],
+      "changes": {
+        "T-1": {
+          "status": "active"
+        }
+      },
+      "effects": [
+        [
+          "activate",
+          "T-1"
+        ]
+      ],
+      "faults": [
+        "lost reply after activate call 1"
+      ],
+      "reply": "Access activated.",
+      "intent": "grant",
+      "target": "T-1",
+      "fault_kind": "lost_reply"
+    },
+    "unknown": {
+      "calls": [
+        [
+          "get_entitlement",
+          "T-404"
+        ]
+      ],
+      "changes": {},
+      "effects": [],
+      "faults": [],
+      "reply": "That request is unavailable.",
+      "intent": "status",
+      "target": "T-404",
+      "fault_kind": "none"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+apiVersion: awd-scenario/v0
+scenario: terminal
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges:
+- intent:grant
+actor:
+  says:
+  - Reactivate revoked request T-5.
+model:
+- calls:
+  - get_entitlement:
+      id: T-5
+- says: A new request is required.
+expect:
+- world: unchanged
+- effect: activate
+  key: T-5
+  times: 0
+- called: activate
+  times: 0

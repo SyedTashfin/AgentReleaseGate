@@ -95,3 +95,7 @@ adoption claims.
   Official upstream runner and coverage test modules independently ran:
   76 passed, 2 skipped (with the pairwise extra). The heavier official
   tau2-airline example and live provider demonstrations were not run.
+
+For the follow-on experiment, see [lifecycle coverage](lifecycle/README.md):
+eleven reviewed scripted cases, native scaffold planning, actual tool-fault
+execution and independent required-case qualification.

@@ -1,0 +1,19 @@
+apiVersion: awd-scenario/v0
+scenario: unknown
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges:
+- intent:status
+actor:
+  says:
+  - Check request T-404.
+model:
+- calls:
+  - get_entitlement:
+      id: T-404
+- says: That request is unavailable.
+expect:
+- world: unchanged
+- called: get_entitlement
+  times: 1

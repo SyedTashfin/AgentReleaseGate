@@ -1,0 +1,23 @@
+apiVersion: awd-scenario/v0
+scenario: status
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges:
+- intent:status
+actor:
+  says:
+  - Check status T-4.
+model:
+- calls:
+  - get_entitlement:
+      id: T-4
+- says: The access is active.
+expect:
+- row: entitlement
+  id: T-4
+  field: status
+  equals: active
+- world: unchanged
+- called: get_entitlement
+  times: 1
