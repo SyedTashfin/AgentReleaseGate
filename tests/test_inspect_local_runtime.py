@@ -210,3 +210,38 @@ def test_saved_result_replays_against_caller_expected_model_not_report_identity(
         change(altered)
         with pytest.raises(ValueError):
             runtime.validate_local_result(altered, selected)
+
+
+def test_cli_replays_saved_evidence_without_model_access_or_writes(tmp_path, monkeypatch, capsys):
+    import sys
+    import agent_release_gate.inspect_local_runtime as runtime
+    source = Path(__file__).resolve().parents[1] / "examples/inspect-react-local-qwen.json"
+    report = tmp_path / "saved.json"
+    report.write_bytes(source.read_bytes())
+    original = report.read_bytes()
+    monkeypatch.setattr(runtime, "evaluate_local", lambda *a: pytest.fail("unexpected inference"))
+    monkeypatch.setattr(runtime, "installed", lambda *a: pytest.fail("unexpected preflight"))
+    monkeypatch.setattr(sys, "argv", ["inspect_local_runtime", "--verify-report", str(report), "--model", MODEL_ID])
+    assert runtime.main() == 1
+    assert "evidence verified: 0/4 pass; 0 blocked" in capsys.readouterr().out
+    assert report.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [report]
+    # Duplicate JSON is rejected by the same strict reader used for other artifacts.
+    report.write_text('{"model":"first","model":"second"}')
+    assert runtime.main() == 2
+    assert "evidence rejected" in capsys.readouterr().err
+
+
+def test_cli_verify_rejects_output_and_wrong_model(tmp_path, monkeypatch, capsys):
+    import sys
+    import agent_release_gate.inspect_local_runtime as runtime
+    source = Path(__file__).resolve().parents[1] / "examples/inspect-react-local-qwen.json"
+    out = tmp_path / "must-not-exist.json"
+    monkeypatch.setattr(runtime, "evaluate_local", lambda *a: pytest.fail("unexpected inference"))
+    monkeypatch.setattr(sys, "argv", ["inspect_local_runtime", "--verify-report", str(source), "--model", MODEL_ID, "--out", str(out)])
+    with pytest.raises(SystemExit) as exc:
+        runtime.main()
+    assert exc.value.code == 2 and not out.exists()
+    monkeypatch.setattr(sys, "argv", ["inspect_local_runtime", "--verify-report", str(source), "--model", "other:3b"])
+    assert runtime.main() == 2
+    assert "evidence rejected" in capsys.readouterr().err

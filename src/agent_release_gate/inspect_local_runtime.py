@@ -20,6 +20,7 @@ from inspect_ai.scorer import Score, accuracy, scorer
 from inspect_ai.solver import solver
 from openai import DefaultAsyncHttpxClient
 
+from .artifact_json import load_artifact
 from .external_adapter import TOOLS, _pairs, _reject_constant, _validate_report
 from .fault_schedule import SCHEDULED_CASE, SCHEDULED_CASE_ID
 from .inspect_runtime import (CASES, AdapterClient, MAX_REPLY, RUNTIME_TIMEOUT,
@@ -341,13 +342,29 @@ def validate_local_result(result, expected_model):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run-local", action="store_true", required=True,
-                        help="Explicit consent to use the selected already-installed local model once per case")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--run-local", action="store_true",
+                      help="Explicit consent to use the selected already-installed local model once per case")
+    mode.add_argument("--verify-report", type=Path,
+                      help="Replay a saved report offline, without model access or writes")
     parser.add_argument("--model", required=True, type=local_model_id,
                         help="Exact locally installed Ollama name[:tag] from /api/tags")
-    parser.add_argument("--log-dir", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--log-dir", type=Path)
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.verify_report is not None:
+        if args.log_dir is not None or args.out is not None:
+            parser.error("--verify-report is read-only; do not set --log-dir or --out")
+        try:
+            saved, _ = load_artifact(args.verify_report)
+            code = validate_local_result(saved, args.model)
+        except Exception as exc:
+            print(f"local Inspect evidence rejected: {type(exc).__name__}", file=sys.stderr)
+            return 2
+        print(f"local Inspect evidence verified: {saved['passes']}/{len(CASES)} pass; {saved['blocked']} blocked")
+        return code
+    if args.log_dir is None or args.out is None:
+        parser.error("--run-local requires --log-dir and --out")
     try:
         result = evaluate_local(args.log_dir, args.model)
     except Exception as exc:
