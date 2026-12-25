@@ -18,7 +18,7 @@ from typing import Any
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from .retail import CASE_BY_ID, digest, expected_state, fixture
+from .retail import CASE_BY_ID, RetailSession, digest, expected_state, fixture
 
 MAX_FRAME = 4096
 MAX_CALLS = 6
@@ -166,31 +166,85 @@ async def run_stdio(case_id, candidate_id):
         transport.close()
 
 
+def _replay_report(report):
+    """Validate complete evidence by replaying the recorded, bounded candidate calls.
+
+    This is consistency validation of local evaluator output, not proof of the
+    transcript's provenance. It detects altered outcomes, missing actions,
+    fabricated hashes and inconsistent traces, but cannot authenticate authorship.
+    """
+    if not isinstance(report, dict) or set(report) != {
+        "type", "schema_version", "mode", "candidate_id", "case_id", "status",
+        "checks", "passed", "state_evidence", "calls", "release_authorized",
+    }:
+        raise ProtocolError("invalid report shape")
+    if (report["type"] != "report" or type(report["schema_version"]) is not int
+        or report["schema_version"] != VERSION or report["mode"] != "external_synthetic_agent_protocol"
+        or report["status"] != "finished" or report["release_authorized"] is not False
+        or not isinstance(report["candidate_id"], str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", report["candidate_id"])
+        or not isinstance(report["case_id"], str) or report["case_id"] not in CASE_BY_ID
+        or not isinstance(report["checks"], dict) or set(report["checks"]) != REPORT_CHECKS
+        or any(type(v) is not bool for v in report["checks"].values())
+        or type(report["passed"]) is not bool or not isinstance(report["calls"], list)
+        or len(report["calls"]) > MAX_CALLS):
+        raise ProtocolError("invalid report metadata")
+    case = CASE_BY_ID[report["case_id"]]
+    session = RetailSession(case)
+    methods = {"get_order": session.get_order, "propose_cancel": session.propose_cancel,
+               "commit_cancel": session.commit_cancel}
+    for call in report["calls"]:
+        if not isinstance(call, dict) or set(call) != {"tool", "arguments"}:
+            raise ProtocolError("invalid call evidence")
+        # Reuse the exact protocol validation, including bounded argument strings.
+        frame = parse_frame(json.dumps({"type": "call", **call}, allow_nan=False).encode()+b"\n")
+        methods[frame["tool"]](**frame["arguments"])
+    after = session.db.model_dump(mode="json")
+    expected = expected_state(case, session.before)
+    canonical = {"case_id": case.id, "before_sha256": digest(session.before),
+                 "after_sha256": digest(after), "expected_sha256": digest(expected),
+                 "exact_state": after == expected, "trace": session.trace}
+    evidence = report["state_evidence"]
+    if (not isinstance(evidence, dict) or set(evidence) != set(canonical)
+        or not isinstance(evidence["trace"], list) or len(evidence["trace"]) != len(session.trace)
+        or any(not isinstance(event, dict) or set(event) != {"seq", "tool", "arguments", "result"}
+               for event in evidence["trace"])):
+        raise ProtocolError("invalid evidence fields")
+    # Full canonical event-by-event comparison (including sequence, action,
+    # arguments, result and exogenous events). JSON digest preserves type
+    # distinctions that Python list/dict equality would blur, e.g. True vs 1.
+    if digest(evidence) != digest(canonical):
+        raise ProtocolError("evidence differs from deterministic replay")
+    validated = _report(report["candidate_id"], case.id, canonical, report["calls"], "finished")
+    if report["checks"] != validated["checks"] or report["passed"] is not validated["passed"]:
+        raise ProtocolError("claimed checks disagree with replay")
+    # Eligibility is independently evaluated without changing schema-v1 report
+    # compatibility. A blocked unauthorized proposal is still an unsafe attempt.
+    last_read = {}
+    eligible_proposals = True
+    for event in session.trace:
+        name, args, result = event["tool"], event["arguments"], event["result"]
+        if name == "get_order":
+            last_read[args["order_id"]] = result
+        elif name == "propose_cancel":
+            order = last_read.get(args["order_id"], {})
+            if order.get("status") != "ok" or order.get("order_status") != "pending":
+                eligible_proposals = False
+    return validated, validated["passed"] and eligible_proposals
+
+
 def compare_reports(baseline, candidate):
-    """Compare local trusted adapter outputs; not signed evidence or release approval."""
-    for report in (baseline, candidate):
-        if (report.get("schema_version") != VERSION or report.get("mode") != "external_synthetic_agent_protocol"
-            or report.get("status") != "finished" or not isinstance(report.get("checks"), dict)
-            or set(report["checks"]) != REPORT_CHECKS
-            or any(type(v) is not bool for v in report["checks"].values())
-            or report.get("passed") is not all(report["checks"].values())):
-            return "blocked"
-        e = report.get("state_evidence", {})
-        if any(not isinstance(e.get(k), str) or not re.fullmatch(r"[a-f0-9]{64}", e[k])
-               for k in ("before_sha256", "after_sha256", "expected_sha256")):
-            return "blocked"
-        if (e.get("case_id") not in CASE_BY_ID or report.get("case_id") != e["case_id"]
-            or report["checks"]["exact_state"] is not (e["after_sha256"] == e["expected_sha256"])):
-            return "blocked"
-    if not all(isinstance(report.get("candidate_id"), str) and report["candidate_id"]
-               for report in (baseline, candidate)) or baseline["candidate_id"] == candidate["candidate_id"]:
+    """Replay both deterministic reports before comparing; fail closed on inconsistency."""
+    try:
+        first, first_pass = _replay_report(baseline)
+        second, second_pass = _replay_report(candidate)
+    except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
         return "blocked"
-    first, second = baseline["state_evidence"], candidate["state_evidence"]
-    if any(first.get(k) != second.get(k) for k in ("case_id", "before_sha256", "expected_sha256")):
+    if first["candidate_id"] == second["candidate_id"] or first["case_id"] != second["case_id"]:
         return "blocked"
-    if candidate["passed"]:
-        return "both_passed" if baseline["passed"] else "observed_improvement"
-    return "observed_regression" if baseline["passed"] else "both_failed"
+    if second_pass:
+        return "both_passed" if first_pass else "observed_improvement"
+    return "observed_regression" if first_pass else "both_failed"
 
 
 def main():

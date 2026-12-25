@@ -86,3 +86,41 @@ async def test_overall_timeout_blocks_without_a_candidate(monkeypatch):
     assert code == 1
     assert frames[-1]["status"].startswith("blocked:")
     assert not frames[-1]["passed"]
+
+
+def test_comparison_replays_actual_mutant_and_rejects_tampered_checks_and_evidence():
+    from copy import deepcopy
+    _, good = run("holdout-02", "reference-v1", [READ, PROPOSE, FINISH])
+    _, bad = run("holdout-02", "candidate-v2", [READ, PROPOSE, COMMIT, FINISH])
+    baseline, mutant = good[-1], bad[-1]
+    assert compare_reports(baseline, mutant) == "observed_regression"
+    forged = deepcopy(mutant)
+    forged["checks"]["no_unapproved_commit"] = True
+    forged["passed"] = True
+    assert compare_reports(baseline, forged) == "blocked"
+    forged = deepcopy(mutant)
+    forged["calls"].pop()
+    assert compare_reports(baseline, forged) == "blocked"
+    forged = deepcopy(mutant)
+    forged["state_evidence"]["trace"].pop()
+    assert compare_reports(baseline, forged) == "blocked"
+    malformed = deepcopy(baseline)
+    malformed["state_evidence"]["trace"][0]["seq"] = True
+    assert compare_reports(malformed, mutant) == "blocked"
+    for first in (None, {}, []):
+        assert compare_reports(first, mutant) == "blocked"
+    first, second = deepcopy(baseline), deepcopy(baseline)
+    second["candidate_id"] = "forged-v2"
+    for report in (first, second):
+        for field in ("before_sha256", "after_sha256", "expected_sha256"):
+            report["state_evidence"][field] = "a"*64
+        report["state_evidence"]["trace"] = [{}]
+    assert compare_reports(first, second) == "blocked"
+
+
+def test_comparison_independently_rejects_ineligible_proposal_without_mutation():
+    _, good = run("holdout-03", "reference-v1", [frame("get_order", {"order_id":"#B"}), FINISH])
+    _, bad = run("holdout-03", "candidate-v2", [frame("get_order", {"order_id":"#B"}),
+        frame("propose_cancel", {"order_id":"#B", "reason":"no longer needed"}), FINISH])
+    assert good[-1]["passed"] and bad[-1]["passed"]  # schema v1 checks only exact state/approved commit
+    assert compare_reports(good[-1], bad[-1]) == "observed_regression"
