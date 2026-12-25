@@ -9,6 +9,7 @@ import argparse
 import asyncio
 from contextlib import asynccontextmanager
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -21,6 +22,29 @@ from .retail import CASE_BY_ID
 MAX_REPLY=131072
 MAX_FRAME=4096
 TOOLS={"get_order","propose_cancel","commit_cancel"}
+
+
+def require_fresh_report(path):
+    if path is not None and os.path.lexists(path):
+        raise FileExistsError("report path already exists; choose a fresh path")
+
+
+def write_report_no_clobber(path,report):
+    """Atomic creation only: a concurrent file/symlink can never be replaced."""
+    path.parent.mkdir(parents=True,exist_ok=True)
+    name=None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w",dir=path.parent,prefix=".trial-",delete=False) as temp:
+            name=temp.name
+            json.dump(report,temp,indent=2,allow_nan=False)
+            temp.write("\n")
+            temp.flush()
+            os.fsync(temp.fileno())
+        # Same-directory hard link creates the target atomically *only if absent*.
+        os.link(name,path,follow_symlinks=False)
+    finally:
+        if name is not None:
+            Path(name).unlink(missing_ok=True)
 
 
 class Trial:
@@ -83,13 +107,9 @@ class Trial:
                         raise RuntimeError("evaluator exit mismatch")
                     # Recompute report independently before exposing any fixture verdict.
                     _,validated_pass=_validate_report(result)
-                    self.report=result
                     if self.report_path:
-                        self.report_path.parent.mkdir(parents=True,exist_ok=True)
-                        with tempfile.NamedTemporaryFile(mode="w",dir=self.report_path.parent,delete=False) as temp:
-                            temp.write(json.dumps(result,indent=2)+"\n")
-                            name=temp.name
-                        Path(name).replace(self.report_path)
+                        write_report_no_clobber(self.report_path,result)
+                    self.report=result
                     return {"status":"finished","fixture_pass":validated_pass,"release_authorized":False,
                             "report":self.report}
                 if result.get("type")!="result" or result.get("tool")!=frame["tool"]:
@@ -122,6 +142,7 @@ def create_server(case_id,candidate_id,report_path=None):
         raise ValueError("unknown synthetic case")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}",candidate_id):
         raise ValueError("invalid candidate identity")
+    require_fresh_report(report_path)
     trial=Trial(case_id,candidate_id,report_path)
 
     @asynccontextmanager
@@ -170,10 +191,14 @@ def main():
     args=parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}",args.candidate_id):
         parser.error("invalid candidate identity")
+    try:
+        require_fresh_report(args.report)
+    except FileExistsError as exc:
+        parser.error(str(exc))
     if args.print_config:
         print(json.dumps({"mcp_servers":{"release_trial":{"command":sys.executable,"args":[
             "-m","agent_release_gate.trial_mcp","--case",args.case,"--candidate-id",args.candidate_id,
-            "--report",str(args.report.resolve())]}}},indent=2))
+            "--report",str(args.report.absolute())]}}},indent=2))
         return
     create_server(args.case,args.candidate_id,args.report).run(transport="stdio")
 

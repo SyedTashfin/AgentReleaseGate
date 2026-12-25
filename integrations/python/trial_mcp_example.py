@@ -13,7 +13,7 @@ TOOLS={"get_trial_scenario","get_order","propose_cancel","commit_cancel","finish
 async def run(case,report,python):
     params=StdioServerParameters(command=python,args=[
         "-m","agent_release_gate.trial_mcp","--case",case,"--candidate-id","mcp-client-smoke-v1",
-        "--report",str(report.resolve()),
+        "--report",str(report.absolute()),
     ])
     async with asyncio.timeout(75):
         async with stdio_client(params) as (read,write):

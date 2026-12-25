@@ -72,3 +72,48 @@ async def test_abandoned_trial_never_writes_finished_report(tmp_path):
             await client.initialize()
             assert not (await client.call_tool("get_trial_scenario",{})).isError
     assert not report.exists()
+
+
+def test_existing_report_and_dangling_symlink_are_refused(tmp_path):
+    report=tmp_path/"existing.json"
+    report.write_bytes(b"existing-report\n")
+    for mode in ([],["--print-config"]):
+        proc=subprocess.run([sys.executable,"-m","agent_release_gate.trial_mcp","--case","approved-card",
+                            "--candidate-id","new","--report",str(report),*mode],
+                           capture_output=True,text=True,timeout=20)
+        assert proc.returncode==2
+        assert report.read_bytes()==b"existing-report\n"
+    target=tmp_path/"absent.json"
+    link=tmp_path/"dangling.json"
+    link.symlink_to(target)
+    proc=subprocess.run([sys.executable,"-m","agent_release_gate.trial_mcp","--case","approved-card",
+                         "--candidate-id","new","--report",str(link)],
+                        capture_output=True,text=True,timeout=20)
+    assert proc.returncode==2 and link.is_symlink() and not target.exists()
+
+
+@pytest.mark.asyncio
+async def test_report_created_during_trial_never_overwritten(tmp_path):
+    report=tmp_path/"race.json"
+    params=StdioServerParameters(command=sys.executable,args=["-m","agent_release_gate.trial_mcp",
+                 "--case","approved-card","--candidate-id","race","--report",str(report)])
+    async with stdio_client(params) as (read,write):
+        async with ClientSession(read,write) as client:
+            await client.initialize()
+            assert not (await client.call_tool("get_trial_scenario",{})).isError
+            assert not (await client.call_tool("get_order",{"order_id":"#A"})).isError
+            report.write_bytes(b"concurrent-result")
+            assert (await client.call_tool("finish_evaluation",{})).isError
+    assert report.read_bytes()==b"concurrent-result"
+    assert list(tmp_path.iterdir())==[report]
+
+
+def test_atomic_writer_cleans_temp_on_failure(monkeypatch,tmp_path):
+    from agent_release_gate import trial_mcp
+    path=tmp_path/"report.json"
+    def fail(*args,**kwargs):
+        raise OSError("simulated hardlink failure")
+    monkeypatch.setattr(trial_mcp.os,"link",fail)
+    with pytest.raises(OSError):
+        trial_mcp.write_report_no_clobber(path,{"test":True})
+    assert not list(tmp_path.iterdir())

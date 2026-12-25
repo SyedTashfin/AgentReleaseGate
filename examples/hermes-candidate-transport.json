@@ -232,5 +232,28 @@
   ],
   "model_inference": false,
   "release_authorized": false,
-  "scope": "Actual native Hermes MCP client inside verified disposable macOS sandbox; deterministic scripted tool decisions only."
+  "scope": "Actual native Hermes MCP client inside verified disposable macOS sandbox; deterministic scripted tool decisions only.",
+  "native_agent_preflight_v2": {
+    "protocol": "native-hermes-nine-tool-preflight-v1",
+    "preregistered_commit": "a1194f5",
+    "status": "blocked_unexpected_model_facing_tool_surface",
+    "discovered_tool_names": [
+      "mcp__release_trial__commit_cancel",
+      "mcp__release_trial__finish_evaluation",
+      "mcp__release_trial__get_order",
+      "mcp__release_trial__get_prompt",
+      "mcp__release_trial__get_trial_scenario",
+      "mcp__release_trial__list_prompts",
+      "mcp__release_trial__list_resources",
+      "mcp__release_trial__propose_cancel",
+      "mcp__release_trial__read_resource"
+    ],
+    "model_facing_tool_names": [
+      "tool_call",
+      "tool_describe",
+      "tool_search"
+    ],
+    "model_inference": false,
+    "reason": "Native progressive tool disclosure changed the model-facing contract; the three meta-tools were not assumed to be limited to the exact synthetic server."
+  }
 }
