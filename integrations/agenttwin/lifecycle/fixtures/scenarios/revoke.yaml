@@ -1,0 +1,23 @@
+apiVersion: awd-scenario/v0
+scenario: revoke
+world: ../world.yaml
+as: E-1
+max_turns: 1
+discharges:
+- intent:revoke
+actor:
+  says:
+  - Revoke my active T-4.
+model:
+- calls:
+  - revoke:
+      id: T-4
+- says: Access revoked.
+expect:
+- row: entitlement
+  id: T-4
+  field: status
+  equals: revoked
+- effect: revoke
+  key: T-4
+  times: 1

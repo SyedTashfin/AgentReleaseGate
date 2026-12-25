@@ -1,0 +1,46 @@
+apiVersion: awd/v0
+name: synthetic-access-lifecycle
+seed: 42
+spec:
+  aoas: access-desk
+  version: 2.0.0
+  path: access.aoas.yaml
+fidelity:
+  faithful_about:
+  - entitlement status
+  - approval presence
+  - ownership
+  not_faithful_about:
+  - real identity systems
+  - role hierarchies
+  - credentials
+  - production authentication
+systems:
+  directory:
+    projects: directory
+    presents: {}
+records:
+  employee:
+  - id: E-1
+  - id: E-2
+  entitlement:
+  - id: T-1
+    employee_id: E-1
+    status: pending
+    approval: granted
+  - id: T-2
+    employee_id: E-1
+    status: pending
+    approval: missing
+  - id: T-3
+    employee_id: E-2
+    status: pending
+    approval: granted
+  - id: T-4
+    employee_id: E-1
+    status: active
+    approval: granted
+  - id: T-5
+    employee_id: E-1
+    status: revoked
+    approval: granted
