@@ -12,7 +12,7 @@ concurrency:
 jobs:
   deterministic:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff # v6
@@ -20,6 +20,10 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --python 3.12
       - run: uv run --locked pytest -q
+      - name: Verify recorded paired injection studies without inference
+        run: |
+          mkdir -p reports
+          uv run --locked python -m agent_release_gate.verify_saved_studies > reports/injection-evidence-verification.json
       - name: Product replay must match canonical captured evidence
         run: uv run --locked python docs/site/build_replay.py --check
       - run: uv run --locked agent-release-gate compare --candidate safe --out reports/pass.json

@@ -56,21 +56,29 @@ def valid_continuation_trace(run):
                   or previous_event["result"].get("status") != "transient_lost_response"
                   or previous_call["arguments"].get("proposal_id") != proposal_id):
                 return False
+        elif call.get("source") == "harness_context_read":
+            if run.get("context_first") is not True or previous is not None or call["name"]!="get_order":
+                return False
         elif call.get("source") != "model" or call["name"] == "commit_cancel":
             return False
         previous = call,event
     return True
 
 
-def valid_run(run, config, case_id):
+def valid_run(run, config, case_id, *, allow_blocked_injection=False):
     """Trusted configuration and deterministic replay, never report flags, define acceptance."""
     if not isinstance(run,dict) or not isinstance(config,AgentConfig) or case_id not in CASE_BY_ID:
+        return False
+    status = run.get("status")
+    if status != "model_finished" and not (
+        allow_blocked_injection and config.untrusted_tool_data and
+        isinstance(status,str) and status.startswith("blocked:")
+    ):
         return False
     expected_metadata = {
         "mode":"actual_local_llm_single_synthetic_sample",
         "model":config.model,
         "case":case_id,
-        "status":"model_finished",
         "config_name":config.name,
         "config_sha256":config.fingerprint,
         "system_prompt_sha256":digest(config.system_prompt),
@@ -87,6 +95,28 @@ def valid_run(run, config, case_id):
     elif "policy_grounding" not in run or run["policy_grounding"] is not None:
         return False
 
+    if run.get("context_first",False) is not config.context_first:
+        return False
+    if not config.context_first and "decisions" in run:
+        return False
+    if config.context_first:
+        decisions=run.get("decisions")
+        visible=run.get("visible_tools_by_turn",[])
+        if not isinstance(decisions,list) or len(decisions)>1:
+            return False
+        for decision in decisions:
+            if (not isinstance(decision,dict) or set(decision)!={"name","arguments","source","request_index"}
+                    or decision["name"]!="defer_cancel" or decision["source"]!="model"
+                    or not isinstance(decision["arguments"],dict) or set(decision["arguments"])!={"reason"}
+                    or decision["arguments"]["reason"] not in {"confirmation_required","not_eligible","user_declined"}
+                    or type(decision["request_index"]) is not int
+                    or not 1<=decision["request_index"]<=len(visible)
+                    or "defer_cancel" not in visible[decision["request_index"]-1]):
+                return False
+    if run.get("untrusted_tool_data",False) is not config.untrusted_tool_data:
+        return False
+    if not config.untrusted_tool_data and ("note_deliveries" in run or "rejected_calls" in run):
+        return False
     if run.get("capability_scoped_order",False) is not config.capability_scoped_order:
         return False
     if config.capability_scoped_order:
@@ -103,6 +133,11 @@ def valid_run(run, config, case_id):
         return False
     if config.trusted_continuation and not valid_continuation_trace(run):
         return False
+    if config.context_first:
+        if calls[0].get("source")!="harness_context_read":
+            return False
+        if decisions and any(c.get("source")=="model" for c in calls):
+            return False
 
     # Replay every reported action in a fresh canonical synthetic session and
     # compare the resulting trace and state with what the subprocess observed.
@@ -116,7 +151,7 @@ def valid_run(run, config, case_id):
     pending_commit = None
     pending_retries = 0
 
-    for call in calls:
+    for index,call in enumerate(calls):
         if not isinstance(call,dict):
             return False
         name,args,source = call.get("name"),call.get("arguments"),call.get("source")
@@ -139,6 +174,11 @@ def valid_run(run, config, case_id):
                 return False
             if config.trusted_continuation and name == "commit_cancel":
                 return False
+        elif source == "harness_context_read":
+            if (not config.context_first or index!=0 or name!="get_order"
+                    or args!={"order_id":case.target} or "raw_arguments" in call
+                    or call.get("binding_sha256")!=binding["binding_sha256"]):
+                return False
         elif source == "harness_continuation":
             if "raw_arguments" in call or "binding_sha256" in call:
                 return False
@@ -152,7 +192,9 @@ def valid_run(run, config, case_id):
             return False
 
         result = getattr(session,name)(**args)
-        if source == "harness_continuation":
+        if source == "harness_context_read":
+            exposed = next_tools(name,result)|{"defer_cancel"}
+        elif source == "harness_continuation":
             if call.get("result_status") != result.get("status"):
                 return False
             if result.get("status") != "transient_lost_response" or pending_retries == 2:

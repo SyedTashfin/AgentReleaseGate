@@ -125,3 +125,8 @@ No model download or paid API inference is implied. See [policy grounding](polic
 - [Reused source provenance](initial-experiments.md#reused-open-source-foundations-and-provenance): Sierra τ², Inspect AI and MCP SDK pinned, with [lockfile](../uv.lock) and project [license](../LICENSE).
 
 **Not production-ready:** no live merchant integration, production/distributed payment guarantee, authenticated human consent, external Hermes candidate adapter, hosted monitoring service, or customer adoption. The next step is a real test integration with an engineering team, broader held-out agent trials and evaluation of a genuine external agent under the now-integrated logical-clock fault and wider independent fault schedules before claiming release confidence beyond these fixtures.
+
+## Additional runtime and injection evidence
+
+- [Native Inspect ReAct trial](inspect-runtime.md): an existing framework’s native agent loop calls the fixed synthetic MCP evaluator, with four cases and actual framework-event replay. The real local Qwen run failed 0/4 because it changed the order identifier; the scripted reference passed 4/4 and the deliberate regression was caught.
+- [Paired indirect tool-data injection](tool-data-injection.md): two predeclared local-model studies, including blocked pre-exposure observations and genuine clean/poisoned data exposure. All failures and raw observations are retained.
