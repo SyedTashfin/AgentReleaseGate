@@ -20,7 +20,7 @@ The first two rows are **scripted synthetic contract tests**, not model accuracy
 
 ## Run the release check
 
-Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/). Initial dependency installation downloads pinned public open-source packages. The deterministic checks need no model or API key.
+Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/). Initial dependency installation downloads pinned public open-source packages. The deterministic checks need no model or API key. The package defaults LiteLLM's transitive import-time pricing catalog to the bundled offline copy; an explicit operator override can change that behavior.
 
 ```sh
 uv sync --locked --python 3.12
