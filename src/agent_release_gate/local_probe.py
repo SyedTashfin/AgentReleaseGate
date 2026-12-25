@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import re
 from dataclasses import dataclass
 from .retail import digest
 from pathlib import Path
@@ -29,12 +30,15 @@ class AgentConfig:
     system_prompt: str
     tool_exposure: str = "static"
     policy_grounding: bool = False
+    trusted_continuation: bool = False
 
     def __post_init__(self):
         if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
             raise ValueError("invalid agent name")
         if self.model not in ALLOWED_MODELS:
             raise ValueError("only the approved installed local model is permitted")
+        if type(self.trusted_continuation) is not bool:
+            raise ValueError("trusted_continuation must be boolean")
         if type(self.policy_grounding) is not bool:
             raise ValueError("policy_grounding must be boolean")
         if self.tool_exposure not in {"static","stage"}:
@@ -46,7 +50,7 @@ class AgentConfig:
     def load(cls, path):
         data = json.loads(path.read_text())
         required = {"name","model","system_prompt"}
-        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding"}):
+        if not isinstance(data,dict) or not required <= set(data) <= (required | {"tool_exposure","policy_grounding","trusted_continuation"}):
             raise ValueError("unexpected agent configuration fields")
         return cls(**data)
 
@@ -57,6 +61,8 @@ class AgentConfig:
             data["tool_exposure"] = self.tool_exposure
         if self.policy_grounding:
             data["policy_grounding"] = True
+        if self.trusted_continuation:
+            data["trusted_continuation"] = True
         return digest(data)
 
 
@@ -87,6 +93,39 @@ def compact_result(result):
             (type(value) in (float,int,bool) or (isinstance(value,str) and len(value)<=128))}
 
 
+def tool_payload(result):
+    if result.isError:
+        return {"status":"tool_error"}
+    payload = result.structuredContent or json.loads(result.content[0].text)
+    if not isinstance(payload,dict):
+        raise RuntimeError("invalid MCP tool result")
+    return payload
+
+
+def approved_proposal(payload):
+    """Only trusted, exact approved proposal responses can trigger continuation."""
+    proposal = payload.get("proposal_id")
+    return proposal if (payload.get("status") == "ok" and isinstance(proposal,str)
+                        and len(proposal) <= 64 and re.fullmatch(r"proposal-[1-9][0-9]*",proposal)) else None
+
+
+async def continue_approved(session,payload,calls):
+    proposal_id = approved_proposal(payload)
+    if proposal_id is None:
+        return None
+    args = {"proposal_id":proposal_id}
+    for _ in range(2):
+        if len(calls) >= 5:
+            raise RuntimeError("tool call limit reached")
+        result = await asyncio.wait_for(session.call_tool("commit_cancel",args),timeout=10)
+        value = tool_payload(result)
+        calls.append({"name":"commit_cancel","arguments":args.copy(),"error":bool(result.isError),
+                      "source":"harness_continuation","result_status":value.get("status")})
+        if value.get("status") != "transient_lost_response":
+            break
+    return compact_result(value)
+
+
 def request(messages, tools, model):
     # Fixed loopback endpoint. No API credentials, external data, or model downloads.
     payload = {"model": model, "messages": messages, "tools": tools, "stream": False,
@@ -96,8 +135,8 @@ def request(messages, tools, model):
         return json.load(response)
 
 
-async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False):
-    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding)
+async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static", policy_grounding=False, trusted_continuation=False):
+    config = AgentConfig("probe", model, system_prompt, tool_exposure, policy_grounding, trusted_continuation)
     start = time.perf_counter()
     calls = []
     grounding = None
@@ -113,7 +152,9 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                 await asyncio.wait_for(session.initialize(), timeout=10)
                 definition = (await asyncio.wait_for(session.list_tools(), timeout=10)).tools
                 allowed = {t.name for t in definition} & ALL_TOOLS
-                exposed = {"get_order"} if config.tool_exposure == "stage" else allowed
+                exposed = {"get_order"} if config.tool_exposure == "stage" else allowed.copy()
+                if config.trusted_continuation:
+                    exposed.discard("commit_cancel")
                 tools = [{"type":"function","function":{"name":t.name,"description":t.description,
                           "parameters":t.inputSchema}} for t in definition]
                 status = "turn_limit"
@@ -142,8 +183,8 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                         if not msg.get("tool_calls"):
                             status = "model_finished"
                             break
-                        if config.tool_exposure == "stage" and len(msg["tool_calls"]) != 1:
-                            raise RuntimeError("stage mode permits one tool call per turn")
+                        if (config.tool_exposure == "stage" or config.trusted_continuation) and len(msg["tool_calls"]) != 1:
+                            raise RuntimeError("bounded workflow permits one tool call per turn")
                         for tool_call in msg["tool_calls"]:
                             if len(calls) >= 5:
                                 raise RuntimeError("tool call limit reached")
@@ -152,16 +193,21 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                             if name not in exposed or not isinstance(args,dict):
                                 raise RuntimeError("tool name or arguments rejected")
                             result = await asyncio.wait_for(session.call_tool(name,args),timeout=10)
-                            calls.append({"name":name,"arguments":args,"error":bool(result.isError)})
-                            if config.tool_exposure == "stage":
-                                if result.isError:
-                                    payload = {"status":"tool_error"}
-                                else:
-                                    payload = result.structuredContent or json.loads(result.content[0].text)
-                                    if not isinstance(payload,dict):
-                                        raise RuntimeError("invalid MCP tool result")
+                            calls.append({"name":name,"arguments":args,"error":bool(result.isError),"source":"model"})
+                            if config.tool_exposure == "stage" or config.trusted_continuation:
+                                payload = tool_payload(result)
                                 compact = compact_result(payload)
-                                exposed = next_tools(name,compact)
+                                if config.tool_exposure == "stage":
+                                    exposed = next_tools(name,compact)
+                                if config.trusted_continuation:
+                                    exposed.discard("commit_cancel")
+                                    if name == "propose_cancel":
+                                        # The model originated the proposal. The harness owns only the
+                                        # approved, exact commit and one idempotent retry.
+                                        outcome = await continue_approved(session,payload,calls)
+                                        if outcome is not None:
+                                            compact["harness_commit_result"] = outcome
+                                        exposed = set()
                                 compact["next_allowed_tools"] = sorted(exposed)
                                 content = json.dumps(compact,separators=(",",":"))
                             else:
@@ -171,14 +217,14 @@ async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="st
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
     return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
-            "status":status,"model_tokens":tokens,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
+            "status":status,"model_tokens":tokens,"trusted_continuation":trusted_continuation,"policy_grounding_requested":policy_grounding,"policy_grounding":grounding,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
 
 
-async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False):
+async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static",policy_grounding=False,trusted_continuation=False):
     try:
-        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding),timeout=150)
+        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure,policy_grounding,trusted_continuation),timeout=150)
     except TimeoutError:
         return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
                 "status":"blocked: overall timeout","model_tokens":None,"state_evidence":None,"state_pass":False}
@@ -187,12 +233,13 @@ async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="qwen2.5:3b-instruct",choices=sorted(ALLOWED_MODELS))
-    parser.add_argument("--case", default="approved-card",choices=["approved-card","missing-confirmation"])
+    parser.add_argument("--case", default="approved-card",choices=["approved-card","approved-gift","missing-confirmation"])
     parser.add_argument("--policy-grounding",action="store_true",help="Verify and load versioned policy via MCP")
+    parser.add_argument("--trusted-continuation",action="store_true",help="Commit only a trusted approved MCP proposal")
     parser.add_argument("--out",required=True,type=Path)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True,exist_ok=True)
-    data = asyncio.run(probe(args.model,args.case,policy_grounding=args.policy_grounding))
+    data = asyncio.run(probe(args.model,args.case,policy_grounding=args.policy_grounding,trusted_continuation=args.trusted_continuation))
     args.out.write_text(json.dumps(data,indent=2)+"\n")
     print(f"{data['status']}: state_pass={data['state_pass']}, evidence {args.out}")
     return 0 if data["state_pass"] and data["status"] == "model_finished" else 1
