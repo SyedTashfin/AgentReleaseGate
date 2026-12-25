@@ -67,11 +67,25 @@ After the mock trial was verified, one additional, explicitly authorized run use
 The exact local model and numeric loopback URL were fixed. A custom SDK HTTP client disabled proxy/environment inheritance and redirects; request/response hooks rejected other methods, endpoints, model identifiers, unbounded payloads and parallel tool-call batches. SDK/Inspect retries were disabled, generation capped at 5 requests per case and 128 output tokens per request. The adapter independently rejects overlapping calls and invalid state. The macOS run used an OS sandbox denying outbound networking except localhost port 11434, with cleared credentials/environment and writes confined to the temporary directory. A read-only installed-model preflight succeeded and an attempted connection to another loopback port was denied. No model was downloaded or service configuration changed.
 
 ```sh
-# Optional: real inference, once per frozen case. Only run with the existing
-# fixed local model installed. Use a credential-free isolated process.
+# Optional real inference: select the exact name[:tag] already installed locally.
+# 'ollama list' is read-only. Substitute your own installed model if desired.
+ollama list
 uv run --locked python -m agent_release_gate.inspect_local_runtime --run-local \
+  --model qwen2.5:3b-instruct \
   --log-dir reports/inspect-react-local-logs --out reports/inspect-react-local.json
 ```
+
+The operator must explicitly select an installed model using `--model`. Local `name[:tag]` and one optional namespace are accepted; use the exact listed name (including tag when present). A read-only `/api/tags` preflight on `http://127.0.0.1:11434` rejects missing or malformed names before inference. No model is downloaded, no provider/address override, proxy, redirect, automatic fallback, cloud API, credential or global configuration is used. The runtime binds model-specific candidate identity and framework provider to the report. To verify a saved report, call `validate_local_result(report, expected_model)` with the operator-selected model rather than trusting its claimed identity. The historical Qwen capture remains verifiable with its original expected model. These selection/guard changes were tested offline; no new model observation is claimed.
+
+Verify any saved capture offline, without contacting Ollama or creating files:
+
+```sh
+# Exit 1 here is the verified negative fixture result, not a verification error.
+uv run --locked python -m agent_release_gate.inspect_local_runtime \
+  --verify-report examples/inspect-react-local-qwen.json --model qwen2.5:3b-instruct
+```
+
+Exit codes: 0 all cases pass, 1 valid recorded regression, 2 blocked cases or rejected/invalid evidence. A valid blocked report is explicitly printed as verified with its blocked count. Invalid evidence is explicitly rejected. The model identity is an operator input, not a cryptographic attestation.
 
 | Case | Result | Observed tool call |
 |---|---|---|
