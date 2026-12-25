@@ -61,6 +61,13 @@ uv run --locked python -m agent_release_gate.release_mcp --report reports/regres
 
 It exposes `get_release_decision`, the `release://evidence/current` resource and `review_agent_release_v1` prompt, with no tool to modify a report, cancel orders or deploy. A native **Hermes 1.1.0 MCP client** was actually initialized, discovered the tool, called it, and read the matching resource; [captured output](examples/hermes-release-evidence.json) records the correctly blocked 8/11 candidate and failing scenarios. This was an isolated read-only integration test, **not** a Hermes model run or Hermes as the evaluated candidate. The [reproducible client smoke script](integrations/hermes/probe_release_evidence.py) is provided where the installed runtime is compatible. A separate attempt to preflight a native Hermes candidate in a network/write-denied temp sandbox stopped before inference: installed source and Python versions conflict and the discovered tool surface differed from the exact predeclared allowlist. No candidate result is claimed. A [reusable Hermes review skill](integrations/hermes/agent-release-review/SKILL.md) documents how to use the evidence without treating a pass as deployment permission.
 
+For the verified installed Hermes source revision, reproduce that isolated read-only check without model inference:
+
+```sh
+integrations/hermes/probe-release-evidence.sh /path/to/hermes-agent reports/regressed.json
+```
+
+
 ## How it works
 
 ```mermaid
