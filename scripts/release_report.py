@@ -240,10 +240,10 @@ def lifecycle(args):
 def lifecycle_external(args):
     sys.path.insert(0, str(ROOT / "integrations/agenttwin"))
     from lifecycle import external_trial, study
-    from gate import read_report, digest
+    from gate import digest
     scope = "Synthetic enterprise access lifecycle (external-agent protocol; evidence replay only)"
     config = external_trial.config(args.config)
-    report = read_report(args.report)
+    report = external_trial.read_report(args.report)
     p = study.plan()
     code = asyncio.run(external_trial.verify(report, config))
     if code == 2:
