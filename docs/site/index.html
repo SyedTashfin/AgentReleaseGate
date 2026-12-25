@@ -125,12 +125,11 @@ uv run --locked agent-release-gate compare --candidate regressed --out reports/r
         <p>Expected exit 1: the separate 11-case policy test detects an injected approval regression. Python 3.12 and uv required.</p>
       </article>
       <article class="install-block">
-        <div class="install-header"><div><p class="label">02 / CANDIDATE</p><h3>Evaluate your existing workflow</h3></div><button type="button" class="copy" data-copy="candidate-code">Copy</button></div>
-        <pre><code id="candidate-code">uv run --locked python integrations/python/agent_example.py \
-  --case approved-card --case missing-confirmation --profile reference \
-  --candidate-id my-agent-v1 --out reports/example-smoke.json</code></pre>
-        <p>A verified standalone Python example drives the bounded NDJSON evaluator. Replace its decision callback with your existing agent function. Native Hermes as a candidate has not been demonstrated.</p>
-        <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/external-agent-integration.md">Candidate protocol and integration guide</a>
+        <div class="install-header"><div><p class="label">02 / CANDIDATE MCP</p><h3>Try the native MCP connection</h3></div><button type="button" class="copy" data-copy="candidate-code">Copy</button></div>
+        <pre><code id="candidate-code">uv run --locked python integrations/python/trial_mcp_example.py \
+  --case approved-card --report reports/mcp-client-smoke.json</code></pre>
+        <p>Runs an actual synthetic trial over MCP, without model inference. A disposable Hermes native MCP client also completed an authorized action and a denied case with scripted choices, under verified OS isolation. Full Hermes agent evaluation is not yet demonstrated.</p>
+        <p><a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/hermes-candidate-trial.md">Safe agent setup, dry-run config and teardown</a> · <a href="https://github.com/SyedTashfin/AgentReleaseGate/blob/main/docs/external-agent-integration.md">NDJSON protocol</a></p>
       </article>
       <article class="install-block">
         <div class="install-header"><div><p class="label">03 / READ-ONLY MCP</p><h3>Let your agent explain the result</h3></div><button type="button" class="copy" data-copy="mcp-code">Copy</button></div>

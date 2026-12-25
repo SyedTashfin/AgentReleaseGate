@@ -61,6 +61,17 @@ uv run --locked python -m agent_release_gate.compare_external \
 
 Expect **8/8** reference reports and **6/8** approval-bug reports; holdout-02 and holdout-05 fail. The example writes the actual evaluator report frames, not a claimed outcome fabricated by the client. A gate needs every case for both distinct candidate IDs. The server independently blocks unapproved commits; the protocol still records the unsafe attempt and the comparison fails. This is a deliberately small deterministic example, not a claim about a real external model or existing customer.
 
+## Optional: run a candidate trial through native MCP
+
+From the same disposable checkout, execute the actual synthetic trial with the first-party scripted MCP client. Use a fresh report filename:
+
+```sh
+uv run --locked python integrations/python/trial_mcp_example.py \
+  --case approved-card --report reports/mcp-client-smoke.json
+```
+
+[Safe agent setup and dry run](hermes-candidate-trial.md) shows how to obtain a client configuration without changing a live agent profile. Native Hermes transport was exercised in a disposable OS-isolated test using scripted choices; this is not a full Hermes model evaluation.
+
 ## 4. Connect an MCP client to the result (read only)
 
 ```sh

@@ -10,7 +10,7 @@ This is a local, synthetic transaction lab built on [Sierra Research τ²-bench]
 
 - **Try it in your browser:** [interactive evidence replay](https://syedtashfin.github.io/AgentReleaseGate/) (captured synthetic traces, no backend).
 - **Try it locally:** [first-run quickstart](docs/quickstart.md) (no API key or model for the reference run).
-- **Evaluate an existing agent:** [external candidate protocol and example](docs/external-agent-integration.md).
+- **Evaluate an existing agent:** [synthetic MCP trial and safe setup](docs/hermes-candidate-trial.md) or [external NDJSON candidate protocol](docs/external-agent-integration.md).
 - **Understand the implementation:** [architecture and trust boundaries](docs/architecture.md).
 - **Help improve it:** [contribution guide](CONTRIBUTING.md) and [trial feedback](https://github.com/SyedTashfin/AgentReleaseGate/issues/new?template=trial-feedback.yml).
 
