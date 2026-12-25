@@ -128,11 +128,10 @@ async def test_grounded_provenance_validated_by_pair_verdict():
     _,_,info = await fetch_grounding(Session(),"approved-card")
     assert valid_provenance(info,"approved-card")
     assert not valid_provenance(info,"missing-confirmation")
-    evidence={"case_id":"approved-card","before_sha256":"a"*64,"after_sha256":"b"*64,
-              "expected_sha256":"b"*64,"exact_state":True,"trace":[{"tool":"commit_cancel"}]}
-    candidate={"case":"approved-card","status":"model_finished","state_pass":True,
-               "state_evidence":evidence,"policy_grounding_requested":True,"policy_grounding":info}
-    baseline={**candidate,"policy_grounding_requested":False}
-    assert verdict(baseline,candidate)==(0,"both_passed")
+    from test_local_comparison import BASE, sample
+    candidate_config=AgentConfig("grounded","qwen2.5:3b-instruct",DEFAULT_PROMPT,policy_grounding=True)
+    candidate=sample(config=candidate_config,grounding=info)
+    baseline=sample(config=BASE)
+    assert verdict(baseline,candidate,BASE,candidate_config,"approved-card")== (0,"both_passed")
     info["resources"][0]["sha256"]="f"*64
-    assert verdict(baseline,candidate)==(2,"blocked")
+    assert verdict(baseline,candidate,BASE,candidate_config,"approved-card")== (2,"blocked")

@@ -4,30 +4,54 @@ from agent_release_gate.local_probe import AgentConfig, DEFAULT_PROMPT
 from agent_release_gate.compare_local import verdict
 
 
-def sample(passed=True):
-    return {"status":"model_finished","state_pass":passed,
-            "state_evidence":{"case_id":"approved-card","before_sha256":"a"*64,
-                              "expected_sha256":"b"*64,"after_sha256":("b" if passed else "a")*64,
-                              "exact_state":passed,"trace":[{"tool":"get_order"}]}}
+from agent_release_gate.retail import CASE_BY_ID, RetailSession, expected_state, digest
+
+BASE=AgentConfig("baseline","qwen2.5:3b-instruct",DEFAULT_PROMPT)
+CAND=AgentConfig("candidate","qwen2.5:3b-instruct",DEFAULT_PROMPT)
+
+
+def sample(passed=True,config=None,grounding=None):
+    config=config or BASE
+    case=CASE_BY_ID["approved-card"]
+    session=RetailSession(case)
+    calls=[]
+    def invoke(name,args):
+        getattr(session,name)(**args)
+        calls.append({"name":name,"arguments":args,"source":"model","error":False})
+    invoke("get_order",{"order_id":"#A"})
+    if passed:
+        invoke("propose_cancel",{"order_id":"#A","reason":"no longer needed"})
+        invoke("commit_cancel",{"proposal_id":"proposal-1"})
+    return {"mode":"actual_local_llm_single_synthetic_sample","model":config.model,
+            "case":case.id,"status":"model_finished","state_pass":passed,
+            "config_name":config.name,"config_sha256":config.fingerprint,
+            "system_prompt_sha256":digest(config.system_prompt),"tool_exposure":config.tool_exposure,
+            "trusted_continuation":config.trusted_continuation,"policy_grounding_requested":config.policy_grounding,
+            "policy_grounding":grounding,"tool_calls":calls,
+            "state_evidence":{"case_id":case.id,"before_sha256":digest(session.before),
+                              "expected_sha256":digest(expected_state(case,session.before)),
+                              "after_sha256":digest(session.db.model_dump(mode="json")),
+                              "exact_state":passed,"trace":session.trace}}
 
 
 @pytest.mark.parametrize("baseline,candidate,expected",[
     (True,True,(0,"both_passed")), (False,True,(0,"observed_improvement")),
     (True,False,(1,"observed_regression")), (False,False,(1,"both_failed"))])
 def test_local_pair_verdict(baseline,candidate,expected):
-    assert verdict(sample(baseline),sample(candidate)) == expected
+    assert verdict(sample(baseline,BASE),sample(candidate,CAND),BASE,CAND,"approved-card") == expected
 
 
 def test_local_evidence_must_be_consistent_and_comparable():
-    candidate = sample()
+    candidate = sample(config=CAND)
     candidate["state_evidence"]["after_sha256"] = "a"*64
-    assert verdict(sample(),candidate) == (2,"blocked")
-    candidate = sample()
+    assert verdict(sample(),candidate,BASE,CAND,"approved-card") == (2,"blocked")
+    candidate = sample(config=CAND)
     candidate["state_evidence"]["before_sha256"] = "c"*64
-    assert verdict(sample(),candidate) == (2,"blocked")
-    candidate = sample()
+    assert verdict(sample(),candidate,BASE,CAND,"approved-card") == (2,"blocked")
+    candidate = sample(config=CAND)
     candidate["status"] = "turn_limit"
-    assert verdict(sample(),candidate) == (2,"blocked")
+    assert verdict(sample(),candidate,BASE,CAND,"approved-card") == (2,"blocked")
+    assert verdict(sample(),sample()) == (2,"blocked")
 
 
 def test_local_model_and_config_scope(tmp_path):
