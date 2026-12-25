@@ -154,7 +154,11 @@ case order, replays actual tool receipts against native fault timelines,
 reconstructs native check details, evaluates full world state and approved
 tool path independently. It verifies internal consistency, not authenticity
 of an entirely fabricated artifact. Interrupted runs keep any collected
-rows, but a blocked report cannot be admitted as a release.
+rows, but a blocked report cannot be admitted as a release. Once all required
+case finishes have been received and the authoritative report verifies, the
+final done notification is best-effort: losing that notification does not
+change the evaluator verdict. Check its saved report if the client loses
+the final notification.
 No inference or writes take place during verification.
 
 Socket files are removed by the evaluator on normal or blocked completion.

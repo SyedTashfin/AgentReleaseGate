@@ -9,6 +9,7 @@ import asyncio
 from collections import Counter
 from contextlib import asynccontextmanager
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -22,7 +23,7 @@ from agenttwin.scenario_file import load_scenario
 from agenttwin.truth import named_contradictions
 from mcp.client import Client
 
-from gate import digest, read_report, trusted_session
+from gate import digest, trusted_session
 from lifecycle import study
 
 VERSION = "arg-agenttwin-external-lifecycle-v1"
@@ -49,6 +50,26 @@ EXPECTED = {
 class ProtocolError(ValueError):
     pass
 
+def finite_float(value):
+    parsed=float(value)
+    if not math.isfinite(parsed):
+        raise ProtocolError("nonfinite JSON")
+    return parsed
+
+def read_report(path):
+    if path.stat().st_size>256_000:
+        raise ProtocolError("report exceeds 256 KB")
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:
+                raise ProtocolError("duplicate key")
+            result[key]=value
+        return result
+    def invalid(_):
+        raise ProtocolError("nonfinite JSON")
+    return json.loads(path.read_text(),object_pairs_hook=unique,parse_constant=invalid,parse_float=finite_float)
+
 def config(path):
     c=read_report(path)
     if set(c)!={"candidate_id","turn_timeout_s","suite_timeout_s"}:
@@ -74,7 +95,7 @@ def parse(raw):
     def invalid(_):
         raise ProtocolError("nonfinite JSON")
     try:
-        value=json.loads(raw.decode("utf8"),object_pairs_hook=unique,parse_constant=invalid)
+        value=json.loads(raw.decode("utf8"),object_pairs_hook=unique,parse_constant=invalid,parse_float=finite_float)
     except (UnicodeError,ValueError,RecursionError) as exc:
         raise ProtocolError("invalid JSON frame") from exc
     if not isinstance(value,dict):
@@ -323,8 +344,13 @@ async def execute(reader,writer,c,check=False):
                     break
             report["summary"]=summary(rows,p["cases"])
             verdict=await verify(report,c)
+        # All case evidence was already finalized and verified. Losing only
+        # this last notification cannot make a verified report contradictory.
+        try:
             await send(writer,{"type":"done","exit":verdict},c["turn_timeout_s"])
-            return report,verdict
+        except (TimeoutError,ConnectionError):
+            pass
+        return report,verdict
     except (ProtocolError,TimeoutError,asyncio.IncompleteReadError,ConnectionError,asyncio.LimitOverrunError):
         pass
     report["summary"]=summary(rows,p["cases"])
@@ -350,7 +376,10 @@ async def serve(path,c,check=False):
                 result.set_exception(exc)
         finally:
             writer.close()
-            await writer.wait_closed()
+            try:
+                await writer.wait_closed()
+            except ConnectionError:
+                pass
     server=await asyncio.start_unix_server(connect,path=str(path),limit=MAX_FRAME)
     os.chmod(path,0o600)
     inode=path.stat().st_ino

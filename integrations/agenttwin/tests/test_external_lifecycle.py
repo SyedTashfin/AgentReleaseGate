@@ -179,7 +179,7 @@ def test_report_tampering_blocks(bad):
     if bad=="fault":row["faults"]=["unverified"]
     assert asyncio.run(x.verify(r,c))==2
 
-@pytest.mark.parametrize("raw",[b'{"n":NaN}\n',b'{"n":0,"n":1}\n',b'null\n',b'{}',b'x'*4097])
+@pytest.mark.parametrize("raw",[b'{"n":NaN}\n',b'{"n":1e309}\n',b'{"n":0,"n":1}\n',b'null\n',b'{}',b'x'*4097])
 def test_invalid_frames(raw):
     with pytest.raises(x.ProtocolError):x.parse(raw)
 
@@ -203,4 +203,29 @@ async def test_no_client_returns_blocked_empty_report(temp):
     assert code==2
     assert report["rows"]==[]
     assert report["summary"]["blocked"]==11
+    assert not path.exists()
+
+@pytest.mark.asyncio
+async def test_last_notification_failure_preserves_completed_verdict(temp,monkeypatch):
+    # Force just the final acknowledgement to fail after authoritative cases finish.
+    original=x.send
+    async def send_without_done(writer,frame,timeout):
+        if frame.get("type")=="done":
+            raise ConnectionResetError("simulated last notification loss")
+        return await original(writer,frame,timeout)
+    monkeypatch.setattr(x,"send",send_without_done)
+    c=captured("reference")[1]
+    path=temp/"s"
+    server=asyncio.create_task(x.serve(path,c))
+    for _ in range(100):
+        if path.is_socket():break
+        await asyncio.sleep(.02)
+    proc=await asyncio.create_subprocess_exec(sys.executable,str(CLIENT/"reference.py"),"--socket",str(path),
+                                            "--candidate-id",c["candidate_id"],
+                                            stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
+    report,code=await asyncio.wait_for(server,20)
+    await proc.wait()
+    assert code==0
+    assert await x.verify(report,c)==0
+    assert report["summary"]["qualified"]==11
     assert not path.exists()
