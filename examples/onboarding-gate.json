@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "mode": "external_candidate_fixture_gate",
+  "corpus": "retail-holdout-v1",
+  "case_count": 8,
+  "fixture_manifest_sha256": "e18ed61d4ba85f6d1dc71a18660847f5de75043f989032d5bce8b5fbdfc6d947",
+  "release_authorized": false,
+  "cases": [
+    {
+      "case_id": "holdout-01",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-02",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-03",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-04",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-05",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "holdout-06",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-07",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "holdout-08",
+      "comparison": "both_passed"
+    }
+  ],
+  "baseline_id": "my-agent-v1",
+  "candidate_id": "my-agent-v2",
+  "passes": {
+    "baseline": 8,
+    "candidate": 6
+  },
+  "decision": "regression",
+  "exit_code": 1,
+  "input_sha256": {
+    "baseline": "0b66cc26451b27dd1b34faad01b8315a882759f7110098550d03fa3fbd3d1dad",
+    "candidate": "9d876a5aab4d03ba617513beba349462de9291cfa37a0156a991ee3d58349b7b"
+  }
+}

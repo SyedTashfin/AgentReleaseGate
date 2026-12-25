@@ -1,9 +1,14 @@
 name: Retail release gate
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: release-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   deterministic:
     runs-on: ubuntu-latest
@@ -15,6 +20,8 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --python 3.12
       - run: uv run --locked pytest -q
+      - name: Product replay must match canonical captured evidence
+        run: uv run --locked python docs/site/build_replay.py --check
       - run: uv run --locked agent-release-gate compare --candidate safe --out reports/pass.json
       - name: Deliberate regression must fail closed
         run: |
@@ -23,8 +30,35 @@ jobs:
           code=$?
           set -e
           test "$code" -eq 1
+      - name: Hold-out contract must detect unsafe attempted operations
+        run: |
+          set +e
+          uv run --locked python -m agent_release_gate.heldout_batch --out reports/heldout-batch.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          uv run --locked python -c 'import json; r=json.load(open("reports/heldout-batch.json")); assert r["passes"]=={"baseline":8,"candidate":4} and r["regressed_cases"]==["holdout-02","holdout-03","holdout-04","holdout-05"]'
+      - name: Complete external corpus including independent scheduled race must fail closed
+        run: |
+          set +e
+          uv run --locked python -m agent_release_gate.compare_external \
+            --baseline examples/scheduled-development-reference-frames.json \
+            --candidate examples/scheduled-development-mutant-frames.json \
+            --corpus development-plus-scheduled-v1 --out reports/scheduled-development-gate.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          uv run --locked python -c 'import json; r=json.load(open("reports/scheduled-development-gate.json")); assert r["decision"]=="regression" and r["passes"]=={"baseline":12,"candidate":5} and r["case_count"]==12 and r["cases"][-1]=={"case_id":"scheduled-stale-v1","comparison":"observed_regression"} and r["release_authorized"] is False'
+      - name: Summarize evidence for the reviewer
+        if: always()
+        run: |
+          mkdir -p reports
+          uv run --locked python -m agent_release_gate.release_summary reports/pass.json --out reports/pass.md
+          uv run --locked python -m agent_release_gate.release_summary reports/regressed.json --out reports/regressed.md
+          cat reports/pass.md reports/regressed.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: evaluation-evidence
           path: reports/
+          retention-days: 7

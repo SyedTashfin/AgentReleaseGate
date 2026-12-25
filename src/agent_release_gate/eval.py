@@ -6,12 +6,19 @@ from inspect_ai.model import ModelOutput
 from inspect_ai.scorer import Score, accuracy, scorer
 from inspect_ai.solver import solver
 from .retail import CASES, CASE_BY_ID, run_case
+from .telemetry import tracer
 
 
 @solver
 def retail_policy(regressed: bool = False):
     async def solve(state, generate):
-        result = run_case(CASE_BY_ID[str(state.sample_id)], regressed=regressed)
+        with tracer.start_as_current_span("evaluation.case",
+                                          record_exception=False, set_status_on_exception=False) as span:
+            span.set_attribute("evaluation.case.id", str(state.sample_id))
+            span.set_attribute("evaluation.profile", "regressed" if regressed else "safe")
+            result = run_case(CASE_BY_ID[str(state.sample_id)], regressed=regressed)
+            span.set_attribute("evaluation.passed", result["passed"])
+            span.set_attribute("evaluation.refund_count", result["refund_count"])
         state.output = ModelOutput.from_content(model="deterministic-policy", content=json.dumps(result))
         return state
     return solve

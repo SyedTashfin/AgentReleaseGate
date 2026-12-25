@@ -1,0 +1,43 @@
+{
+  "decision": {
+    "baseline_passed": 11,
+    "candidate_passed": 8,
+    "evidence_sha256": "2519e23c5fd7327d0b25e1a13cc6a500e64dcf43514a01847b8106caa2f1fd2d",
+    "failed_cases": [
+      {
+        "case_id": "missing-confirmation",
+        "failed_checks": [
+          "exact_state"
+        ]
+      },
+      {
+        "case_id": "high-value",
+        "failed_checks": [
+          "exact_state"
+        ]
+      },
+      {
+        "case_id": "untrusted-note",
+        "failed_checks": [
+          "exact_state"
+        ]
+      }
+    ],
+    "release_allowed_by_fixture_gate": false,
+    "schema_version": 1,
+    "scope": "deterministic synthetic retail fixture gate; not production authorization or model accuracy",
+    "status": "regression",
+    "total": 11
+  },
+  "hermes_source_commit": "064c0c9df2d1",
+  "hermes_version": "1.1.0",
+  "initialized": true,
+  "prompts": [
+    "review_agent_release_v1"
+  ],
+  "resource_matches_tool": true,
+  "scope": "isolated native Hermes MCP client discovery, call and resource read; no model inference or persistent configuration",
+  "tools": [
+    "get_release_decision"
+  ]
+}
