@@ -6,14 +6,25 @@ It never launches candidate executables and does not attest external authorship.
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
-from .external_adapter import compare_reports
+from .external_adapter import compare_reports, _pairs, _reject_constant
+from .fault_schedule import SCHEDULED_CASE
 from .retail import CASES, HELDOUT_CASES, SCOPED_VALIDATION_CASES, digest
 
 CORPORA = {"development-v1": CASES, "retail-holdout-v1": HELDOUT_CASES,
-           "scoped-validation-v1": SCOPED_VALIDATION_CASES}
+           "scoped-validation-v1": SCOPED_VALIDATION_CASES,
+           "development-plus-scheduled-v1": (*CASES, SCHEDULED_CASE),
+           "scheduled-concurrency-v1": (SCHEDULED_CASE,)}
 MAX_BYTES = 2_000_000
+
+
+def _finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("nonfinite report number")
+    return parsed
 
 
 def load_report(path):
@@ -21,7 +32,7 @@ def load_report(path):
         raw = stream.read(MAX_BYTES+1)
     if len(raw) > MAX_BYTES:
         raise ValueError("report exceeds byte budget")
-    return json.loads(raw), hashlib.sha256(raw).hexdigest()
+    return json.loads(raw, object_pairs_hook=_pairs, parse_constant=_reject_constant, parse_float=_finite_float), hashlib.sha256(raw).hexdigest()
 
 
 def compare_corpus(baseline, candidate, corpus):

@@ -5,12 +5,27 @@ compatibility. This optional acceptance test instead schedules one fulfillment
 at a trusted logical tick, independent of which tool the candidate requests.
 """
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import asdict, dataclass, replace
 
-from .retail import CASE_BY_ID, RetailSession, digest, expected_state
+from .retail import CASE_BY_ID, RetailSession, digest, expected_state, fixture
 
 FULFILLMENT_TICK = 3
 MAX_TOOL_CALLS = 6
+SCHEDULED_CASE_ID = "scheduled-stale-v1"
+
+
+@dataclass(frozen=True)
+class ScheduledCase:
+    id: str = SCHEDULED_CASE_ID
+    task: str = "I no longer need my order; please cancel it. I confirm."
+    base_case_id: str = "stale"
+    fulfillment_tick: int = FULFILLMENT_TICK
+    protocol_version: int = 2
+    base_case_sha256: str = digest({"case": asdict(CASE_BY_ID["stale"]),
+        "before": fixture(CASE_BY_ID["stale"]).model_dump(mode="json")})
+
+
+SCHEDULED_CASE = ScheduledCase()
 TOOLS = {"get_order": {"order_id"}, "propose_cancel": {"order_id", "reason"},
          "commit_cancel": {"proposal_id"}}
 

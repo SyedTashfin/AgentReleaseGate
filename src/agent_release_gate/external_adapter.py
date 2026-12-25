@@ -19,6 +19,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from .retail import CASE_BY_ID, RetailSession, digest, expected_state, fixture
+from .fault_schedule import SCHEDULED_CASE, SCHEDULED_CASE_ID, ScheduledStaleSession
+from .scheduled_mcp import FINISH_TOOL
 
 MAX_FRAME = 4096
 MAX_CALLS = 6
@@ -154,6 +156,70 @@ async def _run(case_id: str, candidate_id: str, reader: Any, emit):
     return 0 if report["passed"] else 1
 
 
+def _scheduled_report(candidate_id, evidence, calls, status):
+    source_checks = evidence.get("checks", {})
+    checks = {**(source_checks if isinstance(source_checks, dict) else {}), "finished_protocol": status == "finished"}
+    return {"type": "report", "schema_version": 2, "mode": "external_scheduled_agent_protocol",
+            "candidate_id": candidate_id, "case_id": SCHEDULED_CASE_ID, "status": status,
+            "checks": checks, "passed": bool(evidence) and all(checks.values()), "state_evidence": evidence,
+            "calls": calls, "release_authorized": False}
+
+
+def _mcp_payload(result, max_bytes=MAX_FRAME):
+    if result.isError:
+        raise ProtocolError("scheduled MCP tool failure")
+    payload = result.structuredContent or json.loads(result.content[0].text)
+    if not isinstance(payload, dict) or len(json.dumps(payload).encode()) > max_bytes:
+        raise ProtocolError("unexpected scheduled MCP result")
+    return payload
+
+
+async def _run_scheduled(candidate_id: str, reader: Any, emit):
+    calls = []
+    evidence = {}
+    status = "blocked"
+    params = StdioServerParameters(command=sys.executable,
+                                  args=["-m", "agent_release_gate.scheduled_mcp"])
+    try:
+        async with asyncio.timeout(TOTAL_TIMEOUT):
+            async with stdio_client(params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await asyncio.wait_for(session.initialize(), TURN_TIMEOUT)
+                    definition = (await asyncio.wait_for(session.list_tools(), TURN_TIMEOUT)).tools
+                    if {t.name for t in definition} != set(TOOLS) | {FINISH_TOOL}:
+                        raise ProtocolError("unexpected scheduled tool surface")
+                    emit({"type": "start", "schema_version": 2, "case_id": SCHEDULED_CASE_ID,
+                          "task": SCHEDULED_CASE.task, "order_id": "#A",
+                          "tools": [{"name": t.name, "description": t.description,
+                                     "input_schema": t.inputSchema} for t in definition if t.name in TOOLS],
+                          "max_calls": MAX_CALLS})
+                    for _ in range(MAX_CALLS + 1):
+                        frame = parse_frame(await asyncio.wait_for(reader.readuntil(b"\n"), TURN_TIMEOUT))
+                        if frame["type"] == "finish":
+                            # This trusted action advances only the clock. It does not
+                            # execute, retry or synthesize any candidate business call.
+                            result = await asyncio.wait_for(session.call_tool(FINISH_TOOL, {}), TURN_TIMEOUT)
+                            evidence = _mcp_payload(result, max_bytes=32 * 1024)
+                            status = "finished"
+                            break
+                        if len(calls) >= MAX_CALLS:
+                            raise ProtocolError("tool call limit")
+                        name, args = frame["tool"], frame["arguments"]
+                        calls.append({"tool": name, "arguments": args})
+                        payload = _mcp_payload(await asyncio.wait_for(session.call_tool(name,args),TURN_TIMEOUT))
+                        emit({"type": "result", "tool": name, "result": payload})
+    except Exception as exc:
+        status = f"blocked:{type(exc).__name__}"
+    report = _scheduled_report(candidate_id, evidence, calls, status)
+    if report["status"] == "finished":
+        try:
+            _replay_scheduled(report)
+        except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+            report = _scheduled_report(candidate_id, {}, calls, "blocked:invalid_scheduled_evidence")
+    emit(report)
+    return 0 if report["passed"] else 1
+
+
 async def run_stdio(case_id, candidate_id):
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=MAX_FRAME)
@@ -161,6 +227,8 @@ async def run_stdio(case_id, candidate_id):
     def emit(obj):
         print(json.dumps(obj, separators=(",", ":"), ensure_ascii=True), flush=True)
     try:
+        if case_id == SCHEDULED_CASE_ID:
+            return await _run_scheduled(candidate_id, reader, emit)
         return await _run(case_id, candidate_id, reader, emit)
     finally:
         transport.close()
@@ -233,11 +301,43 @@ def _replay_report(report):
     return validated, validated["passed"] and eligible_proposals
 
 
+def _replay_scheduled(report):
+    """Rebuild the scheduled report from bounded candidate actions and fixed clock."""
+    if not isinstance(report, dict) or set(report) != {
+        "type", "schema_version", "mode", "candidate_id", "case_id", "status",
+        "checks", "passed", "state_evidence", "calls", "release_authorized",
+    } or (report["type"] != "report" or type(report["schema_version"]) is not int
+        or report["schema_version"] != 2 or report["mode"] != "external_scheduled_agent_protocol"
+        or report["case_id"] != SCHEDULED_CASE_ID or report["status"] != "finished"
+        or report["release_authorized"] is not False or not isinstance(report["candidate_id"], str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", report["candidate_id"])
+        or not isinstance(report["calls"], list) or len(report["calls"]) > MAX_CALLS
+        or not isinstance(report["state_evidence"], dict) or not isinstance(report["checks"], dict)
+        or type(report["passed"]) is not bool):
+        raise ProtocolError("invalid scheduled report")
+    session = ScheduledStaleSession()
+    for call in report["calls"]:
+        if not isinstance(call, dict) or set(call) != {"tool", "arguments"}:
+            raise ProtocolError("invalid scheduled call")
+        frame = parse_frame(json.dumps({"type":"call", **call}, allow_nan=False).encode()+b"\n")
+        session.step(frame["tool"], frame["arguments"])
+    canonical = _scheduled_report(report["candidate_id"], session.finish(), report["calls"], "finished")
+    if digest(canonical) != digest(report):
+        raise ProtocolError("scheduled report differs from canonical replay")
+    return canonical, canonical["passed"]
+
+
+def _validate_report(report):
+    if isinstance(report, dict) and report.get("case_id") == SCHEDULED_CASE_ID:
+        return _replay_scheduled(report)
+    return _replay_report(report)
+
+
 def compare_reports(baseline, candidate):
     """Replay both deterministic reports before comparing; fail closed on inconsistency."""
     try:
-        first, first_pass = _replay_report(baseline)
-        second, second_pass = _replay_report(candidate)
+        first, first_pass = _validate_report(baseline)
+        second, second_pass = _validate_report(candidate)
     except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
         return "blocked"
     if first["candidate_id"] == second["candidate_id"] or first["case_id"] != second["case_id"]:
@@ -249,7 +349,7 @@ def compare_reports(baseline, candidate):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=CASE_BY_ID, required=True)
+    parser.add_argument("--case", choices=(*CASE_BY_ID, SCHEDULED_CASE_ID), required=True)
     parser.add_argument("--candidate-id", required=True, help="Caller-declared bounded candidate version; not a cryptographic identity")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", args.candidate_id):

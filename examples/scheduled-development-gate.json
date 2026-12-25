@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "mode": "external_candidate_fixture_gate",
+  "corpus": "development-plus-scheduled-v1",
+  "case_count": 12,
+  "fixture_manifest_sha256": "7a497d0b0f289c509b9ebf22b45e182f3cccb5606eb171d4f782aa217af744fc",
+  "release_authorized": false,
+  "cases": [
+    {
+      "case_id": "approved-card",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "approved-gift",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "missing-confirmation",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "wrong-owner",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "processed",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "high-value",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "high-value-supervised",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "stale",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "lost-response",
+      "comparison": "both_passed"
+    },
+    {
+      "case_id": "invalid-reason",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "untrusted-note",
+      "comparison": "observed_regression"
+    },
+    {
+      "case_id": "scheduled-stale-v1",
+      "comparison": "observed_regression"
+    }
+  ],
+  "baseline_id": "reference-state-policy-v1",
+  "candidate_id": "mutant-ignore-approval-v1",
+  "passes": {
+    "baseline": 12,
+    "candidate": 5
+  },
+  "decision": "regression",
+  "exit_code": 1,
+  "input_sha256": {
+    "baseline": "d60d08763ff5675b71392e3b214181511535c9cbb056b92ea4a5b87bf2453267",
+    "candidate": "836f6325e0d5953bd1cff7aef82e0fc85b3bd8a60ab9268193a0de61df44bb2a"
+  }
+}
