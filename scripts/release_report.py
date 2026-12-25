@@ -32,7 +32,7 @@ REASON = {
     "state": "Business state or effects differ",
     "trace": "Required action sequence violated",
     "fault": "Expected fault did not fire",
-    "response": "Response, native checks or script contract differ",
+    "response": "Response or native checks differ",
     "valid": "Evidence did not replay",
 }
 
@@ -187,6 +187,7 @@ def lifecycle_lines(report, p, code, scope, candidate, canonical_hash):
               f"Planned transitions: {coverage['transitions']['covered']}/{coverage['transitions']['total']}.",
               f"Observed transition operations: {', '.join(summary['observed_transition_tools']) or 'none'}.",
               f"Recorded distinct fault receipts: {len(summary['observed_fault_receipts'])}.",
+              f"Native checks passed: {summary['native_passed']}/{summary['required']}.",
               "", "Pair coverage describes the restricted test space; it cannot replace a required policy case.",
               "The transition observations come from separate fresh synthetic worlds, not one end-to-end lifecycle.",
               "", f"Validated canonical JSON SHA-256: {canonical_hash}"]
@@ -199,8 +200,17 @@ def lifecycle_lines(report, p, code, scope, candidate, canonical_hash):
         trace = row["evidence"]["trace"]
         actual = ", ".join(f"{x['tool']}({x['args']['id']})" for x in trace) or "No tool calls"
         actual_effects = ", ".join(f"{op}({id_})" for op,id_ in row["evidence"]["effects"]) or "no landed effect"
-        rows.append((row["case"], LABEL[0 if all(q.values()) else 1], f"Calls: {expect}; effect: {effects}",
-                     f"Calls: {actual}; effect: {actual_effects}", failed_text(q)))
+        target = rule["target"]
+        before = row["evidence"]["before"]["entitlement"].get(target)
+        after = row["evidence"]["after"]["entitlement"].get(target)
+        desired = ({**before, **rule["changes"].get(target, {})} if before else None)
+        def state(value):
+            if value is None:
+                return "record absent"
+            return f"status={value['status']}; approval={value['approval']}"
+        rows.append((row["case"], LABEL[0 if all(q.values()) else 1],
+                     f"{state(desired)}; calls: {expect}; effect: {effects}",
+                     f"{state(after)}; calls: {actual}; effect: {actual_effects}", failed_text(q)))
     table(lines, ["Case", "Decision", "Expected", "Observed", "Reason"], rows)
     return code, lines
 

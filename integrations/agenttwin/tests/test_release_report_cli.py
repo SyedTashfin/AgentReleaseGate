@@ -48,3 +48,25 @@ def test_missing_and_forged_evidence(tmp_path):
     assert result.returncode == 2
     assert "<img" not in result.stdout
     assert "| Case |" not in result.stdout
+
+
+def test_external_lifecycle_report_validates_actual_operator_config(tmp_path):
+    module = ROOT / "integrations/agenttwin/lifecycle/external_trial.py"
+    if not module.is_file():
+        import pytest
+        pytest.skip("External lifecycle connection is a separate integration milestone")
+    client = ROOT / "integrations/agenttwin/external_client"
+    def command(config, evidence):
+        return subprocess.run([sys.executable, str(SCRIPT), "lifecycle-external",
+                               "--config", str(config), "--report", str(evidence)],
+                              cwd=ROOT, capture_output=True, text=True, timeout=20)
+    result = command(client / "mcp-reference.json", client / "captures/mcp-reference.json")
+    assert result.returncode == 0
+    assert "Candidate: mcp-reference-client-v1" in result.stdout
+    assert "Passed: 11 · Failed: 0" in result.stdout
+    result = command(client / "unsafe.json", client / "captures/unsafe.json")
+    assert result.returncode == 1
+    assert "Passed: 10 · Failed: 1" in result.stdout
+    result = command(client / "reference.json", client / "captures/unsafe.json")
+    assert result.returncode == 2
+    assert "| Case |" not in result.stdout
