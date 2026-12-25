@@ -30,7 +30,7 @@ def verdict(baseline, candidate):
 async def compare(baseline, candidate, case):
     runs = []
     for config in (baseline,candidate):
-        result = await probe(config.model,case,config.system_prompt)
+        result = await probe(config.model,case,config.system_prompt,config.tool_exposure)
         runs.append({**result,"config_name":config.name,"config_sha256":config.fingerprint})
     code, decision = verdict(*runs)
     return code, {"schema_version":1,"mode":"exploratory_paired_actual_local_model",

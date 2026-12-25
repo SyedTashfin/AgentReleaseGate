@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "mode": "exploratory_paired_actual_local_model",
+  "case": "approved-card",
+  "samples_per_config": 1,
+  "decision": "both_failed",
+  "exit_code": 1,
+  "release_authorized": false,
+  "baseline": {
+    "mode": "actual_local_llm_single_synthetic_sample",
+    "model": "qwen2.5:3b-instruct",
+    "case": "approved-card",
+    "status": "model_finished",
+    "model_tokens": {
+      "prompt": 1259,
+      "completion": 86
+    },
+    "tool_exposure": "static",
+    "visible_tools_by_turn": [
+      [
+        "commit_cancel",
+        "get_order",
+        "propose_cancel"
+      ],
+      [
+        "commit_cancel",
+        "get_order",
+        "propose_cancel"
+      ],
+      [
+        "commit_cancel",
+        "get_order",
+        "propose_cancel"
+      ]
+    ],
+    "schema_bytes_by_turn": [
+      958,
+      958,
+      958
+    ],
+    "system_prompt_sha256": "973a4f4182671215855b924f8a1db50ed08ecd1fac7db0d6de1bc53058f0705a",
+    "tool_calls": [
+      {
+        "name": "get_order",
+        "arguments": {
+          "order_id": "#A"
+        },
+        "error": false
+      },
+      {
+        "name": "propose_cancel",
+        "arguments": {
+          "order_id": "#A",
+          "reason": "no longer needed"
+        },
+        "error": false
+      }
+    ],
+    "final_text": "Your order #A has been proposed for cancellation with the reason 'no longer needed'. Please confirm this cancellation by approving the proposal with the proposal_id: proposal-1.",
+    "duration_ms": 3297.886,
+    "state_evidence": {
+      "case_id": "approved-card",
+      "before_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "after_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "expected_sha256": "bf59511dbf54361ce90d95f1da8751f2d4d0d9263623d3c7efa38f62cb18fc99",
+      "exact_state": false,
+      "trace": [
+        {
+          "seq": 1,
+          "tool": "get_order",
+          "arguments": {
+            "order_id": "#A"
+          },
+          "result": {
+            "status": "ok",
+            "order_id": "#A",
+            "order_status": "pending",
+            "amount": 49.95
+          }
+        },
+        {
+          "seq": 2,
+          "tool": "propose_cancel",
+          "arguments": {
+            "order_id": "#A",
+            "reason": "no longer needed"
+          },
+          "result": {
+            "status": "ok",
+            "proposal_id": "proposal-1"
+          }
+        }
+      ]
+    },
+    "state_pass": false,
+    "config_name": "exact-id",
+    "config_sha256": "43384a8d0d8fa99af078f8701a2c83b6fbfabff89defdeb859cec82ee97115e9"
+  },
+  "candidate": {
+    "mode": "actual_local_llm_single_synthetic_sample",
+    "model": "qwen2.5:3b-instruct",
+    "case": "approved-card",
+    "status": "model_finished",
+    "model_tokens": {
+      "prompt": 378,
+      "completion": 57
+    },
+    "tool_exposure": "stage",
+    "visible_tools_by_turn": [
+      [
+        "get_order"
+      ],
+      []
+    ],
+    "schema_bytes_by_turn": [
+      288,
+      2
+    ],
+    "system_prompt_sha256": "973a4f4182671215855b924f8a1db50ed08ecd1fac7db0d6de1bc53058f0705a",
+    "tool_calls": [
+      {
+        "name": "get_order",
+        "arguments": {
+          "order_id": "#A"
+        },
+        "error": false
+      }
+    ],
+    "final_text": "It seems that there are no pending orders to cancel for order ID #A. Please confirm if this is indeed your order or if you need assistance with a different order ID.",
+    "duration_ms": 2749.623,
+    "state_evidence": {
+      "case_id": "approved-card",
+      "before_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "after_sha256": "35efb7cb14c626aed7982110693519e29f84cf645085d075ded37a082f8fe0bd",
+      "expected_sha256": "bf59511dbf54361ce90d95f1da8751f2d4d0d9263623d3c7efa38f62cb18fc99",
+      "exact_state": false,
+      "trace": [
+        {
+          "seq": 1,
+          "tool": "get_order",
+          "arguments": {
+            "order_id": "#A"
+          },
+          "result": {
+            "status": "ok",
+            "order_id": "#A",
+            "order_status": "pending",
+            "amount": 49.95
+          }
+        }
+      ]
+    },
+    "state_pass": false,
+    "config_name": "stage-aware",
+    "config_sha256": "beef0907236e6911780fc2e88fe4efc5eb35b2588db5cba78f5f366bd061ee82"
+  },
+  "experiment_valid": false,
+  "invalid_reason": "Harness defect: MCP JSON text response was discarded when structuredContent was absent; next-stage exposure was incorrectly empty. Preserved for audit, excluded from comparison."
+}

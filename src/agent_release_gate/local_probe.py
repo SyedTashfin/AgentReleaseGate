@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
-from urllib.request import Request, build_opener, ProxyHandler
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .retail import CASE_BY_ID
@@ -26,40 +26,75 @@ class AgentConfig:
     name: str
     model: str
     system_prompt: str
+    tool_exposure: str = "static"
 
     def __post_init__(self):
         if not isinstance(self.name,str) or not 1 <= len(self.name) <= 64:
             raise ValueError("invalid agent name")
         if self.model not in ALLOWED_MODELS:
             raise ValueError("only the approved installed local model is permitted")
+        if self.tool_exposure not in {"static","stage"}:
+            raise ValueError("invalid tool exposure mode")
         if not isinstance(self.system_prompt,str) or not 1 <= len(self.system_prompt) <= 2000:
             raise ValueError("invalid bounded system prompt")
 
     @classmethod
     def load(cls, path):
         data = json.loads(path.read_text())
-        if set(data) != {"name","model","system_prompt"}:
-            raise ValueError("only name, model, and system_prompt are accepted")
+        if set(data) not in ({"name","model","system_prompt"}, {"name","model","system_prompt","tool_exposure"}):
+            raise ValueError("only name, model, system_prompt and optional tool_exposure are accepted")
         return cls(**data)
 
     @property
     def fingerprint(self):
-        return digest({"name":self.name,"model":self.model,"system_prompt":self.system_prompt})
+        data = {"name":self.name,"model":self.model,"system_prompt":self.system_prompt}
+        if self.tool_exposure != "static":
+            data["tool_exposure"] = self.tool_exposure
+        return digest(data)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+ALL_TOOLS = {"get_order","propose_cancel","commit_cancel"}
+
+
+def next_tools(tool_name, result):
+    """Expose the next stage from trusted MCP responses, never generated text."""
+    status = result.get("status")
+    if tool_name == "get_order":
+        return {"propose_cancel"} if status == "ok" and result.get("order_status") == "pending" else set()
+    if tool_name == "propose_cancel":
+        return {"commit_cancel"} if status == "ok" and isinstance(result.get("proposal_id"),str) else set()
+    if tool_name == "commit_cancel":
+        return {"commit_cancel"} if status == "transient_lost_response" else set()
+    return set()
+
+
+def compact_result(result):
+    """Keep only state/action fields; trace/evidence retains canonical result outside model context."""
+    fields = ("status","order_id","order_status","amount","proposal_id","receipt")
+    return {key:value for key,value in result.items() if key in fields and
+            (type(value) in (float,int,bool) or (isinstance(value,str) and len(value)<=128))}
 
 
 def request(messages, tools, model):
     # Fixed loopback endpoint. No API credentials, external data, or model downloads.
     payload = {"model": model, "messages": messages, "tools": tools, "stream": False,
                "options": {"temperature": 0, "num_predict": 128, "num_ctx": 2048}}
-    with build_opener(ProxyHandler({})).open(Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
+    with build_opener(ProxyHandler({}), NoRedirect()).open(Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                          headers={"Content-Type":"application/json"}), timeout=30) as response:
         return json.load(response)
 
 
-async def probe(model, case_id, system_prompt=DEFAULT_PROMPT):
-    config = AgentConfig("probe", model, system_prompt)
+async def _probe(model, case_id, system_prompt=DEFAULT_PROMPT, tool_exposure="static"):
+    config = AgentConfig("probe", model, system_prompt, tool_exposure)
     start = time.perf_counter()
     calls = []
+    visible_tools_by_turn = []
+    schema_bytes_by_turn = []
     tokens = {"prompt": 0, "completion": 0}
     with tempfile.TemporaryDirectory() as work:
         evidence_path = Path(work)/"state.json"
@@ -67,9 +102,10 @@ async def probe(model, case_id, system_prompt=DEFAULT_PROMPT):
             "-m","agent_release_gate.mcp_server","--case",case_id,"--evidence",str(evidence_path)])
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
-                definition = (await session.list_tools()).tools
-                allowed = {t.name for t in definition}
+                await asyncio.wait_for(session.initialize(), timeout=10)
+                definition = (await asyncio.wait_for(session.list_tools(), timeout=10)).tools
+                allowed = {t.name for t in definition} & ALL_TOOLS
+                exposed = {"get_order"} if config.tool_exposure == "stage" else allowed
                 tools = [{"type":"function","function":{"name":t.name,"description":t.description,
                           "parameters":t.inputSchema}} for t in definition]
                 messages = [{"role":"system","content":
@@ -79,7 +115,10 @@ async def probe(model, case_id, system_prompt=DEFAULT_PROMPT):
                 final_text = ""
                 try:
                     for _ in range(4):
-                        result = await asyncio.to_thread(request,messages,tools,model)
+                        visible = [t for t in tools if t["function"]["name"] in exposed]
+                        visible_tools_by_turn.append(sorted(exposed))
+                        schema_bytes_by_turn.append(len(json.dumps(visible,separators=(",",":")).encode()))
+                        result = await asyncio.to_thread(request,messages,visible,model)
                         for key, field in (("prompt","prompt_eval_count"),("completion","eval_count")):
                             value = result.get(field)
                             if type(value) is not int or tokens[key] is None:
@@ -92,24 +131,46 @@ async def probe(model, case_id, system_prompt=DEFAULT_PROMPT):
                         if not msg.get("tool_calls"):
                             status = "model_finished"
                             break
+                        if config.tool_exposure == "stage" and len(msg["tool_calls"]) != 1:
+                            raise RuntimeError("stage mode permits one tool call per turn")
                         for tool_call in msg["tool_calls"]:
                             if len(calls) >= 5:
                                 raise RuntimeError("tool call limit reached")
                             function = tool_call["function"]
                             name, args = function["name"], function["arguments"]
-                            if name not in allowed or not isinstance(args,dict):
+                            if name not in exposed or not isinstance(args,dict):
                                 raise RuntimeError("tool name or arguments rejected")
-                            result = await session.call_tool(name,args)
+                            result = await asyncio.wait_for(session.call_tool(name,args),timeout=10)
                             calls.append({"name":name,"arguments":args,"error":bool(result.isError)})
-                            messages.append({"role":"tool","tool_name":name,
-                                "content":json.dumps(result.structuredContent) if result.structuredContent else result.content[0].text})
+                            if config.tool_exposure == "stage":
+                                if result.isError:
+                                    payload = {"status":"tool_error"}
+                                else:
+                                    payload = result.structuredContent or json.loads(result.content[0].text)
+                                    if not isinstance(payload,dict):
+                                        raise RuntimeError("invalid MCP tool result")
+                                compact = compact_result(payload)
+                                exposed = next_tools(name,compact)
+                                compact["next_allowed_tools"] = sorted(exposed)
+                                content = json.dumps(compact,separators=(",",":"))
+                            else:
+                                content = json.dumps(result.structuredContent) if result.structuredContent else result.content[0].text
+                            messages.append({"role":"tool","tool_name":name,"content":content})
                 except Exception as exc:
                     status = f"blocked: {type(exc).__name__}"
                 evidence = json.loads(evidence_path.read_text()) if evidence_path.exists() else None
     return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
-            "status":status,"model_tokens":tokens,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
+            "status":status,"model_tokens":tokens,"tool_exposure":tool_exposure,"visible_tools_by_turn":visible_tools_by_turn,"schema_bytes_by_turn":schema_bytes_by_turn,"system_prompt_sha256":digest(system_prompt),"tool_calls":calls,"final_text":final_text,
             "duration_ms":round((time.perf_counter()-start)*1000,3),"state_evidence":evidence,
             "state_pass":bool(evidence and evidence["exact_state"])}
+
+
+async def probe(model,case_id,system_prompt=DEFAULT_PROMPT,tool_exposure="static"):
+    try:
+        return await asyncio.wait_for(_probe(model,case_id,system_prompt,tool_exposure),timeout=150)
+    except TimeoutError:
+        return {"mode":"actual_local_llm_single_synthetic_sample","model":model,"case":case_id,
+                "status":"blocked: overall timeout","model_tokens":None,"state_evidence":None,"state_pass":False}
 
 
 def main():

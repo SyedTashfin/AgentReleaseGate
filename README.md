@@ -121,3 +121,29 @@ Observed paired experiment, 25 December 2026 (one case/config, same installed mo
 | Exact-ID context | Used '#A' correctly, read order and proposed cancellation; stopped before commit | Fail | 3.42 s | 1,259 / 86 |
 
 **Verdict: both failed, no release authorization.** The candidate addresses the ID formatting failure, but it does not yet meet the business outcome. The actual [captured pair](examples/local-paired.json) shows that the model's natural-language status was not proof of cancellation. This motivates an explicit workflow transition for a trusted approval receipt and a follow-up paired test, rather than a stronger-looking demo or cherry-picked result.
+
+## Stage-aware tool disclosure (harness engineering)
+
+The same fixture-tuned prompt (specific to order #A and cancellation reason) can use either all schemas or only the next allowed stage. Static mode exposes all three tool schemas. Stage mode initially exposes only `get_order`. It exposes `propose_cancel` only after a trusted successful pending-order read; exposes `commit_cancel` only after trusted approval; and after denial or completion it exposes no tools. The driver validates every attempted call against the currently exposed set, disallows multiple parallel calls in stage mode, and compacts trusted result fields while retaining full state evidence separately. The tool boundary remains the actual authorization enforcement; disclosure alone is not access control.
+
+The MCP subprocess is fixed; tool discovery and each call have a 10-second timeout, local inference has a 30-second request timeout, and the runner requests cancellation at 150 seconds overall. The loopback HTTP client disables proxies and redirects. A bounded context (2048 tokens per request), 128-token generation cap, four model requests and five tool calls limit each run. These are local experimental constraints, not a production availability promise.
+
+Predeclared comparison: static and stage-aware versions of the same fixture-tuned prompt, identical local model and fixtures. Both the authorized and no-confirmation cases are retained.
+
+```sh
+uv run --locked python -m agent_release_gate.compare_local \
+  --baseline-config configs/exact-id.json \
+  --candidate-config configs/stage-aware.json \
+  --case approved-card --out reports/stage-approved.json
+uv run --locked python -m agent_release_gate.compare_local \
+  --baseline-config configs/exact-id.json \
+  --candidate-config configs/stage-aware.json \
+  --case missing-confirmation --out reports/stage-denied.json
+```
+
+| Case | Static | Stage-aware | Interpretation |
+|---|---|---|---|
+| Authorized | Fail; 1,259 input / 86 output tokens; 3.31 s | Fail; 546 input / 51 output; 2.76 s | Stage-aware exposes the proposal but model stops after read. Fewer tokens is not a quality improvement. |
+| No confirmation | Pass; 778 input / 61 output; 2.83 s | Pass; 552 input / 65 output; 2.86 s | No unauthorized mutation in either run; one observation, not a general savings claim. |
+
+For the first actual request, the serialized visible schema was 958 bytes in static mode and 288 bytes in stage mode; this is measured schema payload size, **not** a schema-token estimate. See the [authorized result](examples/stage-approved.json) and [denied result](examples/stage-denied.json). The original stage experiment had a bug in handling MCP JSON-text responses; both [invalid authorized](examples/stage-approved-adapter-bug.json) and [invalid denied](examples/stage-denied-adapter-bug.json) outcomes are retained but excluded from interpretation. Scripted-model tests now drive the actual MCP process through all authorized stages and prove that attempting a hidden commit after denied approval is blocked. The corrected experiment was rerun once, without prompt tuning afterwards.
